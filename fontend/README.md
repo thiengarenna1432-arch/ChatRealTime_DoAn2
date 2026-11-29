@@ -1,19 +1,19 @@
 # React + TypeScript + Vite
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Mẫu này cung cấp cấu hình tối giản để giúp React hoạt động trong Vite với tính năng HMR và một số quy tắc của Oxlint.
 
-Currently, two official plugins are available:
+Hiện tại có hai plugin chính thức:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) sử dụng [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) sử dụng [SWC](https://swc.rs/)
 
-## React Compiler
+## Trình biên dịch React
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Trình biên dịch React chưa được bật trong mẫu này do ảnh hưởng đến hiệu suất khi phát triển và xây dựng. Để thêm nó, hãy xem [tài liệu này](https://react.dev/learn/react-compiler/installation).
 
-## Expanding the Oxlint configuration
+## Mở rộng cấu hình Oxlint
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+Nếu bạn đang phát triển ứng dụng cho môi trường production, chúng tôi khuyên bạn nên bật các quy tắc lint nhận biết kiểu dữ liệu bằng cách cài đặt `oxlint-tsgolint` và chỉnh sửa `.oxlintrc.json`:
 
 ```json
 {
@@ -27,6 +27,3 @@ If you are developing a production application, we recommend enabling type-aware
     "react/only-export-components": ["warn", { "allowConstantExport": true }]
   }
 }
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
