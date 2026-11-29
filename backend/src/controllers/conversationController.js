@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Conversation from "../models/Conversation.js";
 import Message from "../models/Message.js";
 import { io } from "../socket/index.js";
@@ -141,6 +142,24 @@ export const getMessages = async (req, res) => {
     const { conversationId } = req.params;
     const { limit = 50, cursor } = req.query;
 
+    // Do not disclose whether a conversation exists to non-members.
+    if (!mongoose.isValidObjectId(conversationId)) {
+      return res.status(404).json({
+        message: "Conversation không tồn tại hoặc bạn không có quyền truy cập",
+      });
+    }
+
+    const isMember = await Conversation.exists({
+      _id: conversationId,
+      "participants.userId": req.user._id,
+    });
+
+    if (!isMember) {
+      return res.status(404).json({
+        message: "Conversation không tồn tại hoặc bạn không có quyền truy cập",
+      });
+    }
+
     const query = { conversationId };
 
     if (cursor) {
@@ -190,10 +209,22 @@ export const markAsSeen = async (req, res) => {
     const { conversationId } = req.params;
     const userId = req.user._id.toString();
 
-    const conversation = await Conversation.findById(conversationId).lean();
+    if (!mongoose.isValidObjectId(conversationId)) {
+      return res.status(404).json({
+        message: "Conversation không tồn tại hoặc bạn không có quyền truy cập",
+      });
+    }
+
+    // Fetch only conversations the current user is a participant of.
+    const conversation = await Conversation.findOne({
+      _id: conversationId,
+      "participants.userId": userId,
+    }).lean();
 
     if (!conversation) {
-      return res.status(404).json({ message: "Conversation không tồn tại" });
+      return res.status(404).json({
+        message: "Conversation không tồn tại hoặc bạn không có quyền truy cập",
+      });
     }
 
     const last = conversation.lastMessage;
@@ -206,8 +237,13 @@ export const markAsSeen = async (req, res) => {
       return res.status(200).json({ message: "Sender không cần mark as seen" });
     }
 
-    const updated = await Conversation.findByIdAndUpdate(
-      conversationId,
+    // Repeat the membership predicate in the write to guard against a
+    // participant being removed between the read and the update.
+    const updated = await Conversation.findOneAndUpdate(
+      {
+        _id: conversationId,
+        "participants.userId": userId,
+      },
       {
         $addToSet: { seenBy: userId },
         $set: { [`unreadCounts.${userId}`]: 0 },
@@ -216,6 +252,12 @@ export const markAsSeen = async (req, res) => {
         new: true,
       },
     );
+
+    if (!updated) {
+      return res.status(404).json({
+        message: "Conversation không tồn tại hoặc bạn không có quyền truy cập",
+      });
+    }
 
     io.to(conversationId).emit("read-message", {
       conversation: updated,

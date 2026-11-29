@@ -1,6 +1,8 @@
 import { Server } from "socket.io";
 import http from "http";
 import express from "express";
+import mongoose from "mongoose";
+import Conversation from "../models/Conversation.js";
 import { socketAuthMiddleware } from "../middlewares/socketMiddleware.js";
 import { getUserConversationsForSocketIO } from "../controllers/conversationController.js";
 
@@ -44,8 +46,41 @@ io.on("connection", async (socket) => {
     socket.join(id);
   });
 
-  socket.on("join-conversation", (conversationId) => {
-    socket.join(conversationId);
+  socket.on("join-conversation", async (conversationId, acknowledge) => {
+    const reply = typeof acknowledge === "function" ? acknowledge : () => {};
+
+    if (
+      typeof conversationId !== "string" ||
+      !mongoose.isValidObjectId(conversationId)
+    ) {
+      return reply({
+        ok: false,
+        message: "Conversation ID không hợp lệ.",
+      });
+    }
+
+    try {
+      const isMember = await Conversation.exists({
+        _id: conversationId,
+        "participants.userId": user._id,
+      });
+
+      if (!isMember) {
+        return reply({
+          ok: false,
+          message: "Bạn không có quyền tham gia cuộc trò chuyện này.",
+        });
+      }
+
+      await socket.join(conversationId);
+      return reply({ ok: true, conversationId });
+    } catch (error) {
+      console.error("Lỗi kiểm tra quyền tham gia conversation:", error);
+      return reply({
+        ok: false,
+        message: "Không thể tham gia cuộc trò chuyện.",
+      });
+    }
   });
 
   socket.join(user._id.toString());
