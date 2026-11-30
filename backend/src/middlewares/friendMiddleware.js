@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Conversation from "../models/Conversation.js";
 import Friend from "../models/Friend.js";
 
@@ -16,6 +17,10 @@ export const checkFriendship = async (req, res, next) => {
     }
 
     if (recipientId) {
+      if (!mongoose.isValidObjectId(recipientId) || me === recipientId.toString()) {
+        return res.status(400).json({ message: "recipientId không hợp lệ" });
+      }
+
       const [userA, userB] = pair(me, recipientId);
 
       const isFriend = await Friend.findOne({ userA, userB });
@@ -58,6 +63,10 @@ export const checkGroupMembership = async (req, res, next) => {
 
     if (!conversation) {
       return res.status(404).json({ message: "Không tìm thấy cuộc trò chuyện" });
+    }
+
+    if (conversation.type !== "group") {
+      return res.status(403).json({ message: "Đây không phải cuộc trò chuyện nhóm" });
     }
 
     const isMember = conversation.participants.some(

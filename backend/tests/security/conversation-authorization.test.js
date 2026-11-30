@@ -5,6 +5,10 @@ const baseUrl = (process.env.SECURITY_TEST_BASE_URL || "http://localhost:5001").
 const outsiderToken = process.env.SECURITY_TEST_OUTSIDER_TOKEN;
 const memberToken = process.env.SECURITY_TEST_MEMBER_TOKEN;
 const conversationId = process.env.SECURITY_TEST_CONVERSATION_ID;
+const directSenderToken = process.env.SECURITY_TEST_DIRECT_SENDER_TOKEN;
+const directRecipientId = process.env.SECURITY_TEST_DIRECT_RECIPIENT_ID;
+const foreignDirectConversationId = process.env.SECURITY_TEST_FOREIGN_DIRECT_CONVERSATION_ID;
+const validDirectConversationId = process.env.SECURITY_TEST_VALID_DIRECT_CONVERSATION_ID;
 
 const missingConfig = [
   ["SECURITY_TEST_OUTSIDER_TOKEN", outsiderToken],
@@ -105,3 +109,76 @@ if (missingConfig.length > 0) {
     );
   });
 }
+
+const hasDirectAuthorizationConfig = Boolean(
+  directSenderToken && directRecipientId && foreignDirectConversationId
+);
+
+test(
+  "sender cannot send a direct message into another pair's conversation",
+  { skip: !hasDirectAuthorizationConfig },
+  async () => {
+    const response = await fetch(`${baseUrl}/api/messages/direct`, {
+      method: "POST",
+      headers: {
+        ...authHeaders(directSenderToken),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        recipientId: directRecipientId,
+        conversationId: foreignDirectConversationId,
+        content: "[SECURITY REGRESSION] cross-conversation send must be rejected",
+      }),
+    });
+    const body = await readJson(response);
+
+    assert.equal(response.status, 403);
+    assert.equal(
+      body.message,
+      "Bạn không có quyền gửi tin nhắn trong cuộc trò chuyện này"
+    );
+  }
+);
+
+test(
+  "valid direct participants can still send a direct message",
+  { skip: !(directSenderToken && directRecipientId && validDirectConversationId) },
+  async () => {
+    const response = await fetch(`${baseUrl}/api/messages/direct`, {
+      method: "POST",
+      headers: {
+        ...authHeaders(directSenderToken),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        recipientId: directRecipientId,
+        conversationId: validDirectConversationId,
+        content: "[SECURITY REGRESSION] valid direct send",
+      }),
+    });
+
+    assert.equal(response.status, 201);
+  }
+);
+
+test(
+  "direct conversation cannot receive messages through the group endpoint",
+  { skip: !(directSenderToken && validDirectConversationId) },
+  async () => {
+    const response = await fetch(`${baseUrl}/api/messages/group`, {
+      method: "POST",
+      headers: {
+        ...authHeaders(directSenderToken),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        conversationId: validDirectConversationId,
+        content: "[SECURITY REGRESSION] direct conversation via group endpoint",
+      }),
+    });
+    const body = await readJson(response);
+
+    assert.equal(response.status, 403);
+    assert.equal(body.message, "Đây không phải cuộc trò chuyện nhóm");
+  }
+);

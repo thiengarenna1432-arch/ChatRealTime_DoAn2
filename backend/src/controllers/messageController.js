@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Conversation from "../models/Conversation.js";
 import Message from "../models/Message.js";
 import {
@@ -18,7 +19,30 @@ export const sendDirectMessage = async (req, res) => {
     }
 
     if (conversationId) {
+      if (!mongoose.isValidObjectId(conversationId)) {
+        return res.status(400).json({ message: "conversationId không hợp lệ" });
+      }
+
       conversation = await Conversation.findById(conversationId);
+
+      if (!conversation) {
+        return res.status(404).json({ message: "Không tìm thấy cuộc trò chuyện" });
+      }
+
+      const participantIds = conversation.participants.map((participant) =>
+        participant.userId.toString()
+      );
+      const isExactDirectPair =
+        conversation.type === "direct" &&
+        participantIds.length === 2 &&
+        participantIds.includes(senderId.toString()) &&
+        participantIds.includes(recipientId.toString());
+
+      if (!isExactDirectPair) {
+        return res.status(403).json({
+          message: "Bạn không có quyền gửi tin nhắn trong cuộc trò chuyện này",
+        });
+      }
     }
 
     if (!conversation) {
