@@ -30,16 +30,38 @@ const io = new Server(server, {
 
 io.use(socketAuthMiddleware);
 
-const onlineUsers = new Map(); // {userId: socketId}
+const onlineUsers = new Map(); // {userId: Set<socketId>}
 
 io.on("connection", async (socket) => {
   const user = socket.user;
 
   // console.log(`${user.displayName} online với socket ${socket.id}`);
 
-  onlineUsers.set(user._id, socket.id);
+  const userId = user._id.toString();
+  let userSockets = onlineUsers.get(userId);
+  const becameOnline = !userSockets;
 
-  io.emit("online-users", Array.from(onlineUsers.keys()));
+  if (!userSockets) {
+    userSockets = new Set();
+    onlineUsers.set(userId, userSockets);
+  }
+
+  userSockets.add(socket.id);
+
+  if (becameOnline) {
+    io.emit("online-users", Array.from(onlineUsers.keys()));
+  }
+
+  socket.on("disconnect", () => {
+    const connectedSockets = onlineUsers.get(userId);
+    connectedSockets?.delete(socket.id);
+
+    if (connectedSockets?.size === 0) {
+      onlineUsers.delete(userId);
+      io.emit("online-users", Array.from(onlineUsers.keys()));
+    }
+    /* console.log(`socket disconnected: ${socket.id}`); */
+  });
 
   const conversationIds = await getUserConversationsForSocketIO(user._id);
   conversationIds.forEach((id) => {
@@ -84,12 +106,6 @@ io.on("connection", async (socket) => {
   });
 
   socket.join(user._id.toString());
-
-  socket.on("disconnect", () => {
-    onlineUsers.delete(user._id);
-    io.emit("online-users", Array.from(onlineUsers.keys()));
-    /* console.log(`socket disconnected: ${socket.id}`); */
-  });
 });
 
 export { io, app, server };

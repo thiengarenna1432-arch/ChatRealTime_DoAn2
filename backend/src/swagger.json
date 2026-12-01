@@ -240,11 +240,39 @@
         "responses": {}
       }
     },
-    "/conversations/68fb2e6a19c501587577291c/messages": {
+    "/conversations/{conversationId}/messages": {
       "get": {
         "summary": "GetMessage",
         "tags": ["Conversations"],
-        "responses": {}
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date-time" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Messages retrieved" },
+          "400": { "description": "Invalid pagination parameters" }
+        }
       }
     },
     "/messages/group": {

@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Conversation from "../models/Conversation.js";
 import Message from "../models/Message.js";
 import { io } from "../socket/index.js";
+import { parseMessagePagination } from "../utils/messagePagination.js";
 
 export const createConversation = async (req, res) => {
   try {
@@ -141,6 +142,11 @@ export const getMessages = async (req, res) => {
   try {
     const { conversationId } = req.params;
     const { limit = 50, cursor } = req.query;
+    const pagination = parseMessagePagination(limit, cursor);
+
+    if (pagination.error) {
+      return res.status(400).json({ message: pagination.error });
+    }
 
     // Do not disclose whether a conversation exists to non-members.
     if (!mongoose.isValidObjectId(conversationId)) {
@@ -162,17 +168,17 @@ export const getMessages = async (req, res) => {
 
     const query = { conversationId };
 
-    if (cursor) {
-      query.createdAt = { $lt: new Date(cursor) };
+    if (pagination.cursorDate) {
+      query.createdAt = { $lt: pagination.cursorDate };
     }
 
     let messages = await Message.find(query)
       .sort({ createdAt: -1 })
-      .limit(Number(limit) + 1);
+      .limit(pagination.pageSize + 1);
 
     let nextCursor = null;
 
-    if (messages.length > Number(limit)) {
+    if (messages.length > pagination.pageSize) {
       const nextMessage = messages[messages.length - 1];
       nextCursor = nextMessage.createdAt.toISOString();
       messages.pop();

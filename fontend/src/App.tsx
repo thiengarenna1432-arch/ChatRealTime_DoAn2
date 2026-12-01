@@ -1,13 +1,14 @@
 import { BrowserRouter, Route, Routes } from "react-router";
 import SignInPage from "./pages/SignInPage";
-import ChatAppPage from "./pages/ChatAppPage";
 import { Toaster } from "sonner";
 import SignUpPage from "./pages/SignUpPage";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 import { useThemeStore } from "./stores/useThemeStore";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { useAuthStore } from "./stores/useAuthStore";
 import { useSocketStore } from "./stores/useSocketStore";
+
+const ChatAppPage = lazy(() => import("./pages/ChatAppPage"));
 
 function App() {
   const { isDark, setTheme } = useThemeStore();
@@ -45,7 +46,13 @@ function App() {
           <Route element={<ProtectedRoute />}>
             <Route
               path="/"
-              element={<ChatAppPage />}
+              element={
+                <Suspense
+                  fallback={<div className="min-h-screen bg-background" />}
+                >
+                  <ChatAppPage />
+                </Suspense>
+              }
             />
           </Route>
         </Routes>
