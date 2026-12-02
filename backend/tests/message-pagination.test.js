@@ -1,15 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseMessagePagination } from "../src/utils/messagePagination.js";
+import {
+  createMessageCursor,
+  parseMessagePagination,
+} from "../src/utils/messagePagination.js";
 
 test("message pagination accepts the supported page-size range", () => {
   assert.deepEqual(parseMessagePagination("1", undefined), {
     pageSize: 1,
-    cursorDate: null,
+    cursor: null,
   });
   assert.deepEqual(parseMessagePagination("100", ""), {
     pageSize: 100,
-    cursorDate: null,
+    cursor: null,
   });
 });
 
@@ -19,13 +22,30 @@ test("message pagination rejects invalid or unbounded page sizes", () => {
   }
 });
 
-test("message pagination rejects malformed cursors and accepts ISO dates", () => {
+test("message pagination rejects malformed and legacy timestamp-only cursors", () => {
   assert.ok(parseMessagePagination("50", "not-a-date").error);
-  assert.deepEqual(
-    parseMessagePagination("50", "2026-01-02T03:04:05.000Z"),
-    {
-      pageSize: 50,
-      cursorDate: new Date("2026-01-02T03:04:05.000Z"),
-    }
+  assert.ok(parseMessagePagination("50", "2026-01-02T03:04:05.000Z").error);
+});
+
+test("message cursors preserve both timestamp and id for tied timestamps", () => {
+  const message = {
+    _id: "65a000000000000000000001",
+    createdAt: new Date("2026-01-02T03:04:05.000Z"),
+  };
+
+  const cursor = createMessageCursor(message);
+
+  assert.deepEqual(parseMessagePagination("50", cursor), {
+    pageSize: 50,
+    cursor: {
+      createdAt: message.createdAt,
+      id: message._id,
+    },
+  });
+  assert.ok(
+    parseMessagePagination(
+      "50",
+      "eyJjcmVhdGVkQXQiOiJub3QtYS1kYXRlIiwiaWQiOiJub3QtaWQifQ"
+    ).error
   );
 });

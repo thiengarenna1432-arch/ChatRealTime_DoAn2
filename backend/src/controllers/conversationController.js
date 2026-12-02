@@ -2,7 +2,10 @@ import mongoose from "mongoose";
 import Conversation from "../models/Conversation.js";
 import Message from "../models/Message.js";
 import { io } from "../socket/index.js";
-import { parseMessagePagination } from "../utils/messagePagination.js";
+import {
+  createMessageCursor,
+  parseMessagePagination,
+} from "../utils/messagePagination.js";
 
 export const createConversation = async (req, res) => {
   try {
@@ -168,20 +171,25 @@ export const getMessages = async (req, res) => {
 
     const query = { conversationId };
 
-    if (pagination.cursorDate) {
-      query.createdAt = { $lt: pagination.cursorDate };
+    if (pagination.cursor) {
+      const { createdAt, id } = pagination.cursor;
+      query.$or = id
+        ? [
+            { createdAt: { $lt: createdAt } },
+            { createdAt, _id: { $lt: new mongoose.Types.ObjectId(id) } },
+          ]
+        : [{ createdAt: { $lt: createdAt } }];
     }
 
     let messages = await Message.find(query)
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .limit(pagination.pageSize + 1);
 
     let nextCursor = null;
 
     if (messages.length > pagination.pageSize) {
-      const nextMessage = messages[messages.length - 1];
-      nextCursor = nextMessage.createdAt.toISOString();
-      messages.pop();
+      nextCursor = createMessageCursor(messages[pagination.pageSize - 1]);
+      messages = messages.slice(0, pagination.pageSize);
     }
 
     messages = messages.reverse();
