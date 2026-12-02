@@ -21,6 +21,8 @@ Ví dụ, với kiểm thử bảo mật hội thoại, cần xác minh cả hai
 backend/
 └── tests/
     ├── README.md
+    ├── TEST_CATALOG.md
+    ├── message-pagination.test.js
     └── security/
         ├── conversation-authorization.test.js
         └── socket-room-authorization.test.js
@@ -30,10 +32,14 @@ backend/
 
 | Đường dẫn | Trách nhiệm |
 |---|---|
-| `tests/README.md` | Tài liệu hướng dẫn chung cho thư mục kiểm thử |
+| `tests/README.md` | Hướng dẫn chuẩn bị môi trường và chạy kiểm thử |
+| `tests/TEST_CATALOG.md` | Danh mục giải thích mục đích, phạm vi và thời điểm nên chạy từng bài test |
+| `tests/message-pagination.test.js` | Kiểm tra logic tạo và phân tích cursor phân trang tin nhắn |
 | `tests/security/` | Các bài kiểm thử liên quan đến bảo mật và phân quyền |
 | `conversation-authorization.test.js` | Kiểm tra quyền đọc lịch sử, đánh dấu đã xem và gửi tin nhắn nhóm |
 | `socket-room-authorization.test.js` | Kiểm tra quyền tham gia phòng Socket.IO |
+
+Khi thêm hoặc thay đổi bài test, cập nhật `TEST_CATALOG.md` để người bảo trì biết test đó bảo vệ hành vi nào.
 
 Khi dự án có thêm kiểm thử cho các chức năng khác, hãy tạo thư mục theo nhóm chủ đề, chẳng hạn:
 
@@ -97,6 +103,16 @@ Ví dụ body:
 Sử dụng giá trị `accessToken` trong response. Cần lấy hai token riêng: một cho tài khoản ngoài nhóm và một cho thành viên.
 
 **Không ghi access token, mật khẩu hoặc nội dung file `.env` vào source code, README, báo cáo, ảnh chụp công khai hay Git.** Token chỉ nên được truyền qua biến môi trường trong phiên terminal dùng để kiểm thử.
+
+### Chạy unit test phân trang tin nhắn
+
+Bài kiểm thử phân trang là unit test, không cần khởi động backend hoặc MongoDB. Tại thư mục `backend/`, chạy:
+
+```powershell
+npm run test:messages
+```
+
+Lệnh này kiểm tra quy tắc giới hạn trang và cursor phân trang. Danh mục `TEST_CATALOG.md` giải thích lý do tồn tại và phạm vi của từng bài test.
 
 ## 5. Cách chạy toàn bộ kiểm thử bảo mật
 
