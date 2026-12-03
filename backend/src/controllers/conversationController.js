@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Conversation from "../models/Conversation.js";
 import Message from "../models/Message.js";
 import { io } from "../socket/index.js";
+import { markConversationAsSeenIfUnchanged } from "../utils/messageHelper.js";
 import {
   createMessageCursor,
   parseMessagePagination,
@@ -251,25 +252,31 @@ export const markAsSeen = async (req, res) => {
       return res.status(200).json({ message: "Sender không cần mark as seen" });
     }
 
-    // Repeat the membership predicate in the write to guard against a
-    // participant being removed between the read and the update.
-    const updated = await Conversation.findOneAndUpdate(
-      {
-        _id: conversationId,
-        "participants.userId": userId,
-      },
-      {
-        $addToSet: { seenBy: userId },
-        $set: { [`unreadCounts.${userId}`]: 0 },
-      },
-      {
-        new: true,
-      },
+    // Compare the conversation version and last-message watermark so a
+    // concurrent send cannot be cleared using a stale read snapshot.
+    const updated = await markConversationAsSeenIfUnchanged(
+      conversationId,
+      userId,
+      last,
+      conversation.__v ?? 0
     );
 
     if (!updated) {
-      return res.status(404).json({
-        message: "Conversation không tồn tại hoặc bạn không có quyền truy cập",
+      const current = await Conversation.findOne({
+        _id: conversationId,
+        "participants.userId": userId,
+      }).lean();
+
+      if (!current) {
+        return res.status(404).json({
+          message: "Conversation không tồn tại hoặc bạn không có quyền truy cập",
+        });
+      }
+
+      return res.status(409).json({
+        message:
+          "Có tin nhắn mới trong lúc đánh dấu đã xem. Vui lòng tải lại cuộc trò chuyện trước khi thử lại.",
+        myUnreadCount: current.unreadCounts?.[userId] ?? 0,
       });
     }
 

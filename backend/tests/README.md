@@ -22,7 +22,9 @@ backend/
 └── tests/
     ├── README.md
     ├── TEST_CATALOG.md
-    ├── message-pagination.test.js
+    ├── messages/
+    │   ├── message-pagination.test.js
+    │   └── message-consistency.test.js
     └── security/
         ├── conversation-authorization.test.js
         └── socket-room-authorization.test.js
@@ -34,25 +36,16 @@ backend/
 |---|---|
 | `tests/README.md` | Hướng dẫn chuẩn bị môi trường và chạy kiểm thử |
 | `tests/TEST_CATALOG.md` | Danh mục giải thích mục đích, phạm vi và thời điểm nên chạy từng bài test |
-| `tests/message-pagination.test.js` | Kiểm tra logic tạo và phân tích cursor phân trang tin nhắn |
+| `tests/messages/message-pagination.test.js` | Kiểm tra logic tạo và phân tích cursor phân trang tin nhắn |
+| `tests/messages/message-consistency.test.js` | Kiểm tra cập nhật Message/Conversation trong transaction và các tình huống đồng thời |
+| `tests/messages/` | Các bài kiểm thử thuộc nghiệp vụ tin nhắn: phân trang và tính nhất quán |
 | `tests/security/` | Các bài kiểm thử liên quan đến bảo mật và phân quyền |
 | `conversation-authorization.test.js` | Kiểm tra quyền đọc lịch sử, đánh dấu đã xem và gửi tin nhắn nhóm |
 | `socket-room-authorization.test.js` | Kiểm tra quyền tham gia phòng Socket.IO |
 
 Khi thêm hoặc thay đổi bài test, cập nhật `TEST_CATALOG.md` để người bảo trì biết test đó bảo vệ hành vi nào.
 
-Khi dự án có thêm kiểm thử cho các chức năng khác, hãy tạo thư mục theo nhóm chủ đề, chẳng hạn:
-
-```text
-tests/
-├── README.md
-├── security/
-├── auth/
-├── conversations/
-└── messages/
-```
-
-Chỉ tạo thư mục mới khi đã có bài kiểm thử thực sự thuộc nhóm đó. Không cần tạo sẵn các thư mục rỗng.
+Trong cấu trúc hiện tại, các bài kiểm thử đã được phân nhóm theo chức năng. Khi bổ sung kiểm thử cho chức năng mới, hãy tạo thư mục tương ứng khi đã có bài test thực sự thuộc nhóm đó; không cần tạo sẵn các thư mục rỗng.
 
 ## 3. Công nghệ kiểm thử đang sử dụng
 
@@ -112,7 +105,31 @@ Bài kiểm thử phân trang là unit test, không cần khởi động backend
 npm run test:messages
 ```
 
-Lệnh này kiểm tra quy tắc giới hạn trang và cursor phân trang. Danh mục `TEST_CATALOG.md` giải thích lý do tồn tại và phạm vi của từng bài test.
+Lệnh này chạy toàn bộ test thuộc nhóm tin nhắn trong `tests/messages/`, gồm phân trang và tính nhất quán. Để chỉ chạy unit test phân trang, dùng `npm run test:message-pagination`. Danh mục `TEST_CATALOG.md` giải thích phạm vi của từng bài test.
+
+### Kiểm thử transaction và tính nhất quán tin nhắn
+
+File `tests/messages/message-consistency.test.js` có hai nhóm kiểm tra:
+
+- Unit test cho cách tạo update bộ đếm unread và điều kiện chọn `lastMessage`; không cần kết nối MongoDB.
+- Integration test chạy transaction thật, kiểm tra gửi đồng thời 2/10 tin nhắn, tạo direct conversation cùng tin nhắn đầu tiên, rollback khi transaction thất bại và race giữa gửi tin với mark-as-seen.
+
+Integration test **không sử dụng URI MongoDB thông thường của ứng dụng**. Hãy tạo một database riêng, có tên chứa từ `test` (ví dụ `chatrealtime_test`) trên MongoDB Replica Set hoặc sharded cluster. Bộ test từ chối URI trùng database ứng dụng và từ chối database không có chữ `test`.
+
+Tại terminal thứ hai, chuyển đến `backend/` và thiết lập URI riêng:
+
+```powershell
+$env:MESSAGE_CONSISTENCY_TEST_MONGODB_URI = "mongodb+srv://<USER>:<PASSWORD>@<CLUSTER>/chatrealtime_test?retryWrites=true&w=majority"
+npm run test:message-consistency
+```
+
+Sau khi chạy xong:
+
+```powershell
+Remove-Item Env:MESSAGE_CONSISTENCY_TEST_MONGODB_URI
+```
+
+Nếu chưa thiết lập `MESSAGE_CONSISTENCY_TEST_MONGODB_URI`, các integration test sẽ được đánh dấu **SKIP**; hai unit test thuần vẫn chạy. Không chạy bộ test này trên database production hoặc database đang chứa dữ liệu người dùng thật.
 
 ## 5. Cách chạy toàn bộ kiểm thử bảo mật
 

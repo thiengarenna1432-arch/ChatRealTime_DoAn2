@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   createMessageCursor,
   parseMessagePagination,
-} from "../src/utils/messagePagination.js";
+} from "../../src/utils/messagePagination.js";
 
 test("message pagination accepts the supported page-size range", () => {
   assert.deepEqual(parseMessagePagination("1", undefined), {

@@ -13,7 +13,7 @@ Tài liệu này giải thích **mỗi bài kiểm thử tồn tại để bảo
 
 ### 2.1. Messages — phân trang lịch sử tin nhắn
 
-**File:** `message-pagination.test.js`
+**File:** `messages/message-pagination.test.js`
 
 - **Loại:** Unit test / regression test.
 - **Mục đích:** bảo vệ quy tắc đọc và tạo cursor phân trang lịch sử tin nhắn.
@@ -24,11 +24,28 @@ Tài liệu này giải thích **mỗi bài kiểm thử tồn tại để bảo
   - Từ chối cursor sai định dạng và cursor cũ chỉ chứa timestamp.
   - Cursor mới chứa cả `createdAt` và `_id`, hỗ trợ thứ tự ổn định khi nhiều tin nhắn có cùng thời điểm.
 - **Khi nên chạy:** khi sửa parser/cursor, API lấy lịch sử, điều kiện truy vấn, thứ tự sắp xếp hoặc giới hạn số tin nhắn.
-- **Cách chạy:** `npm run test:messages` từ thư mục `backend/`.
+- **Cách chạy riêng:** `npm run test:message-pagination` từ thư mục `backend/`. Để chạy toàn bộ nhóm tin nhắn, dùng `npm run test:messages`.
 
 **Giới hạn:** bài test này kiểm tra logic parse/tạo cursor; nó không thay thế kiểm thử tích hợp với MongoDB hoặc kiểm tra thủ công qua Postman.
 
-### 2.2. Security — phân quyền hội thoại
+### 2.2. Messages — tính nhất quán khi gửi đồng thời
+
+**File:** `messages/message-consistency.test.js`
+
+- **Loại:** Unit test và integration test / regression test.
+- **Mục đích:** bảo vệ việc tạo Message và cập nhật Conversation trong cùng MongoDB transaction.
+- **Các hành vi được kiểm tra:**
+  - Update unread count dùng phép tăng nguyên tử; sender được đặt về 0.
+  - `lastMessage` chọn theo `createdAt`, sau đó dùng `_id` để phân định khi timestamp trùng.
+  - Hai và mười tin nhắn nhóm gửi đồng thời không làm mất unread increment.
+  - Tạo direct conversation và tin nhắn đầu tiên được commit cùng nhau.
+  - Lỗi sau khi insert Message làm transaction rollback.
+  - Mark-as-seen từ snapshot cũ không xóa unread của tin nhắn đến sau.
+- **Cách chạy:** `npm run test:message-consistency` từ thư mục `backend/`.
+- **Điều kiện integration:** biến `MESSAGE_CONSISTENCY_TEST_MONGODB_URI` phải trỏ đến database riêng có tên chứa `test`, khác database ứng dụng và chạy trên Replica Set hoặc sharded cluster.
+- **Giới hạn:** khi không có URI test riêng, integration cases bị SKIP; các unit assertions vẫn chạy. Xem hướng dẫn cấu hình trong `README.md`.
+
+### 2.3. Security — phân quyền hội thoại
 
 **File:** `security/conversation-authorization.test.js`
 
@@ -38,7 +55,7 @@ Tài liệu này giải thích **mỗi bài kiểm thử tồn tại để bảo
 - **Cách chạy:** `npm run test:security` từ thư mục `backend/`.
 - **Điều kiện:** backend và MongoDB test/local đang chạy; cần token của tài khoản thành viên và người ngoài cùng ID hội thoại thử nghiệm theo hướng dẫn trong `README.md`.
 
-### 2.3. Security — phân quyền Socket.IO room
+### 2.4. Security — phân quyền Socket.IO room
 
 **File:** `security/socket-room-authorization.test.js`
 
