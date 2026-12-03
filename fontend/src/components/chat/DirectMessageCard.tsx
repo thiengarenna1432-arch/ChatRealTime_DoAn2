@@ -10,7 +10,7 @@ import { useSocketStore } from "@/stores/useSocketStore";
 
 const DirectMessageCard = ({ convo }: { convo: Conversation }) => {
   const { user } = useAuthStore();
-  const { activeConversationId, setActiveConversation, messages, fetchMessages } =
+  const { activeConversationId, setActiveConversation, ensureMessagesSynced } =
     useChatStore();
   const { onlineUsers } = useSocketStore();
 
@@ -24,9 +24,7 @@ const DirectMessageCard = ({ convo }: { convo: Conversation }) => {
 
   const handleSelectConversation = async (id: string) => {
     setActiveConversation(id);
-    if (!messages[id]) {
-      await fetchMessages();
-    }
+    await ensureMessagesSynced(id);
   };
 
   return (

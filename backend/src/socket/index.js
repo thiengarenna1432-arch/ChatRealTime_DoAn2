@@ -63,11 +63,8 @@ io.on("connection", async (socket) => {
     /* console.log(`socket disconnected: ${socket.id}`); */
   });
 
-  const conversationIds = await getUserConversationsForSocketIO(user._id);
-  conversationIds.forEach((id) => {
-    socket.join(id);
-  });
-
+  // Register the room-join handler before awaiting database operations.
+  // A newly connected client can emit this event immediately after "connect".
   socket.on("join-conversation", async (conversationId, acknowledge) => {
     const reply = typeof acknowledge === "function" ? acknowledge : () => {};
 
@@ -105,7 +102,75 @@ io.on("connection", async (socket) => {
     }
   });
 
-  socket.join(user._id.toString());
+  let roomInitializationPromise = null;
+
+  const initializeConversationRooms = async () => {
+    if (roomInitializationPromise) {
+      return roomInitializationPromise;
+    }
+
+    roomInitializationPromise = (async () => {
+      // Join the personal room before loading conversations so new-group events
+      // can be received while the remaining rooms are being restored.
+      await socket.join(userId);
+
+      const conversationIds = await getUserConversationsForSocketIO(user._id);
+
+      if (!socket.connected) {
+        return false;
+      }
+
+      await Promise.all(
+        conversationIds.map((conversationId) => socket.join(conversationId))
+      );
+
+      if (!socket.connected) {
+        return false;
+      }
+
+      socket.emit("socket-ready");
+      return true;
+    })();
+
+    try {
+      return await roomInitializationPromise;
+    } finally {
+      roomInitializationPromise = null;
+    }
+  };
+
+  socket.on("retry-socket-initialization", async (acknowledge) => {
+    const reply = typeof acknowledge === "function" ? acknowledge : () => {};
+
+    try {
+      const ready = await initializeConversationRooms();
+      return reply({ ok: ready });
+    } catch (error) {
+      console.error("Lỗi khởi tạo phòng Socket.IO:", error);
+      return reply({
+        ok: false,
+        message: "Không thể tải danh sách cuộc trò chuyện.",
+      });
+    }
+  });
+
+  try {
+    const ready = await initializeConversationRooms();
+
+    if (!ready && socket.connected) {
+      socket.emit("socket-initialization-error", {
+        message: "Socket chưa thể tải danh sách cuộc trò chuyện.",
+      });
+    }
+  } catch (error) {
+    console.error("Lỗi khởi tạo phòng Socket.IO:", error);
+
+    if (socket.connected) {
+      socket.emit("socket-initialization-error", {
+        message: "Không thể khởi tạo các phòng trò chuyện.",
+      });
+    }
+  }
 });
 
 export { io, app, server };

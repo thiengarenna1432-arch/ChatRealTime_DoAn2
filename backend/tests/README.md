@@ -147,7 +147,7 @@ cd D:\Projects\personal\ChatRealTime\backend
 npm run dev
 ```
 
-Trong terminal thứ hai, tại thư mục `backend/`, thiết lập các biến môi trường:
+Trong terminal thứ hai, tại thư mục `backend/`, thiết lập bốn biến môi trường cơ bản:
 
 ```powershell
 $env:SECURITY_TEST_BASE_URL = "http://localhost:5001"
@@ -156,21 +156,57 @@ $env:SECURITY_TEST_MEMBER_TOKEN = "ACCESS_TOKEN_CUA_THANH_VIEN"
 $env:SECURITY_TEST_CONVERSATION_ID = "ID_CUOC_TRO_CHUYEN_TEST"
 ```
 
+Bốn biến trên dùng cho các kiểm thử đọc lịch sử, đánh dấu đã xem, gửi tin nhắn nhóm và tham gia Socket.IO room.
+
+Để chạy thêm **ba kiểm thử direct-message** (tránh gửi tin nhắn vào cuộc trò chuyện của cặp khác, gửi tin nhắn trong cặp hợp lệ và từ chối dùng group endpoint cho direct conversation), cần cấu hình bổ sung cả bốn biến sau:
+
+```powershell
+$env:SECURITY_TEST_DIRECT_SENDER_TOKEN = "ACCESS_TOKEN_CUA_NGUOI_GUI"
+$env:SECURITY_TEST_DIRECT_RECIPIENT_ID = "OBJECT_ID_CUA_NGUOI_NHAN"
+$env:SECURITY_TEST_FOREIGN_DIRECT_CONVERSATION_ID = "ID_DIRECT_CONVERSATION_CUA_CAP_KHAC"
+$env:SECURITY_TEST_VALID_DIRECT_CONVERSATION_ID = "ID_DIRECT_CONVERSATION_GIUA_NGUOI_GUI_VA_NGUOI_NHAN"
+```
+
+**Chuẩn bị dữ liệu trước khi chạy:**
+
+- `SECURITY_TEST_DIRECT_SENDER_TOKEN`: access token còn hiệu lực của người gửi.
+- `SECURITY_TEST_DIRECT_RECIPIENT_ID`: MongoDB ObjectId của người nhận.
+- `SECURITY_TEST_FOREIGN_DIRECT_CONVERSATION_ID`: ID một direct conversation khác, không phải cuộc trò chuyện giữa người gửi và người nhận ở trên.
+- `SECURITY_TEST_VALID_DIRECT_CONVERSATION_ID`: ID direct conversation có đúng người gửi và người nhận là hai thành viên.
+
+Nếu thiếu biến, test tương ứng sẽ được đánh dấu **SKIP**, không phải PASS. Điều kiện cụ thể:
+
+| Kiểm thử | Các biến bổ sung cần có |
+|---|---|
+| Người gửi không thể gửi vào direct conversation của cặp khác | `DIRECT_SENDER_TOKEN`, `DIRECT_RECIPIENT_ID`, `FOREIGN_DIRECT_CONVERSATION_ID` |
+| Hai thành viên hợp lệ vẫn gửi được direct message | `DIRECT_SENDER_TOKEN`, `DIRECT_RECIPIENT_ID`, `VALID_DIRECT_CONVERSATION_ID` |
+| Direct conversation không được gửi qua group endpoint | `DIRECT_SENDER_TOKEN`, `VALID_DIRECT_CONVERSATION_ID` |
+
+Các tên viết tắt trong bảng tương ứng với tiền tố đầy đủ `SECURITY_TEST_` trong PowerShell.
+
+**Lưu ý dữ liệu:** Kiểm thử gửi direct message hợp lệ sẽ tạo một tin nhắn mới trong database mỗi lần chạy. Hãy dùng tài khoản và database kiểm thử riêng, không dùng production hoặc dữ liệu người dùng thật. Các test từ chối gửi tin nhắn không được kỳ vọng tạo tin nhắn.
+
 Chạy bộ kiểm thử:
 
 ```powershell
 npm run test:security
 ```
 
-Lệnh này được khai báo trong `backend/package.json` và chạy hai integration test cần backend/token cùng một unit/regression test kiểm tra middleware tình bạn. Vì vậy, khi chạy toàn bộ lệnh cần chuẩn bị các biến môi trường cho hai integration test như hướng dẫn phía trên.
+Lệnh này được khai báo trong `backend/package.json`; nó chạy các integration test API/Socket.IO và unit/regression test kiểm tra middleware tình bạn. Khi chỉ cấu hình bốn biến cơ bản, ba test direct-message sẽ bị **SKIP**. Khi cấu hình đủ cả tám biến, cả 16 test sẽ được thực thi (giả sử backend và dữ liệu kiểm thử hợp lệ).
 
 Sau khi chạy xong, có thể xóa các biến môi trường khỏi phiên PowerShell hiện tại:
 
 ```powershell
-Remove-Item Env:SECURITY_TEST_BASE_URL
-Remove-Item Env:SECURITY_TEST_OUTSIDER_TOKEN
-Remove-Item Env:SECURITY_TEST_MEMBER_TOKEN
-Remove-Item Env:SECURITY_TEST_CONVERSATION_ID
+@(
+  "SECURITY_TEST_BASE_URL",
+  "SECURITY_TEST_OUTSIDER_TOKEN",
+  "SECURITY_TEST_MEMBER_TOKEN",
+  "SECURITY_TEST_CONVERSATION_ID",
+  "SECURITY_TEST_DIRECT_SENDER_TOKEN",
+  "SECURITY_TEST_DIRECT_RECIPIENT_ID",
+  "SECURITY_TEST_FOREIGN_DIRECT_CONVERSATION_ID",
+  "SECURITY_TEST_VALID_DIRECT_CONVERSATION_ID"
+) | ForEach-Object { Remove-Item "Env:$_" -ErrorAction SilentlyContinue }
 ```
 
 ### Chạy riêng từng nhóm kiểm thử

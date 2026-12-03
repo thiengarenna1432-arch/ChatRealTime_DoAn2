@@ -39,6 +39,7 @@ export interface ChatState {
       nextCursor?: string | null; // phân trang
     }
   >;
+  staleConversationIds: string[];
   activeConversationId: string | null;
   convoLoading: boolean;
   messageLoading: boolean;
@@ -48,6 +49,9 @@ export interface ChatState {
   setActiveConversation: (id: string | null) => void;
   fetchConversations: () => Promise<void>;
   fetchMessages: (conversationId?: string) => Promise<void>;
+  syncLatestMessages: (conversationId: string) => Promise<void>;
+  ensureMessagesSynced: (conversationId: string) => Promise<void>;
+  markMessagesStale: () => void;
   sendDirectMessage: (
     recipientId: string,
     content: string,
@@ -76,6 +80,7 @@ export interface ChatState {
 export interface SocketState {
   socket: Socket | null;
   onlineUsers: string[];
+  socketReady: boolean;
   connectSocket: () => void;
   disconnectSocket: () => void;
 }

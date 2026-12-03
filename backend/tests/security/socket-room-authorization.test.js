@@ -14,13 +14,29 @@ const missingConfig = [
   ["SECURITY_TEST_CONVERSATION_ID", conversationId],
 ].filter(([, value]) => !value).map(([name]) => name);
 
-async function connectSocket(token) {
+function waitForSocketReady(socket) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error("socket-ready event timed out")),
+      socketTimeoutMs
+    );
+
+    socket.once("socket-ready", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
+async function connectSocket(token, onSocketCreated) {
   const socket = io(baseUrl, {
     auth: { token },
     transports: ["websocket"],
     reconnection: false,
     timeout: socketTimeoutMs,
   });
+
+  onSocketCreated?.(socket);
 
   try {
     await new Promise((resolve, reject) => {
@@ -89,5 +105,15 @@ if (missingConfig.length > 0) {
 
     assert.equal(result?.ok, true);
     assert.equal(result?.conversationId, conversationId);
+  });
+
+  test("server emits socket-ready after restoring conversation rooms", async (t) => {
+    let readyPromise;
+    const socket = await connectSocket(memberToken, (createdSocket) => {
+      readyPromise = waitForSocketReady(createdSocket);
+    });
+    t.after(() => socket.disconnect());
+
+    await readyPromise;
   });
 }
