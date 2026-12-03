@@ -6,34 +6,59 @@ const pair = (a, b) => (a < b ? [a, b] : [b, a]);
 
 export const checkFriendship = async (req, res, next) => {
   try {
-    const me = req.user._id.toString();
-    const recipientId = req.body?.recipientId ?? null;
-    const memberIds = req.body?.memberIds ?? [];
+    const currentUserId = req.user._id.toString().toLowerCase();
+    const body = req.body ?? {};
+    const recipientId = body.recipientId;
+    const memberIds = body.memberIds;
 
-    if (!recipientId && memberIds.length === 0) {
+    if (memberIds !== undefined && !Array.isArray(memberIds)) {
+      return res
+        .status(400)
+        .json({ message: "memberIds phải là một danh sách" });
+    }
+
+    const hasRecipient =
+      recipientId !== undefined &&
+      recipientId !== null &&
+      recipientId !== "";
+    const suppliedMemberIds = Array.isArray(memberIds) ? memberIds : [];
+
+    if (!hasRecipient && suppliedMemberIds.length === 0) {
       return res
         .status(400)
         .json({ message: "Cần cung cấp recipientId hoặc memberIds" });
     }
 
-    if (recipientId) {
-      if (!mongoose.isValidObjectId(recipientId) || me === recipientId.toString()) {
-        return res.status(400).json({ message: "recipientId không hợp lệ" });
-      }
+    // Check every supplied identity. recipientId must never short-circuit
+    // authorization of the separate memberIds list used to create a group.
+    const candidateIds = [
+      ...(hasRecipient ? [recipientId] : []),
+      ...suppliedMemberIds,
+    ];
 
-      const [userA, userB] = pair(me, recipientId);
+    const invalidIds = candidateIds.filter(
+      (id) =>
+        typeof id !== "string" ||
+        !mongoose.isValidObjectId(id) ||
+        currentUserId === id.toLowerCase()
+    );
 
-      const isFriend = await Friend.findOne({ userA, userB });
-
-      if (!isFriend) {
-        return res.status(403).json({ message: "Bạn chưa kết bạn với người này" });
-      }
-
-      return next();
+    if (invalidIds.length > 0) {
+      return res.status(400).json({
+        message: hasRecipient
+          ? "recipientId hoặc memberIds không hợp lệ"
+          : "memberIds chứa ID không hợp lệ",
+      });
     }
 
-    const friendChecks = memberIds.map(async (memberId) => {
-      const [userA, userB] = pair(me, memberId);
+    // Normalize and de-duplicate IDs so casing differences cannot bypass
+    // the self-invite check or cause redundant friendship lookups.
+    const uniqueMemberIds = [
+      ...new Set(candidateIds.map((id) => id.toLowerCase())),
+    ];
+
+    const friendChecks = uniqueMemberIds.map(async (memberId) => {
+      const [userA, userB] = pair(currentUserId, memberId);
       const friend = await Friend.findOne({ userA, userB });
       return friend ? null : memberId;
     });
@@ -42,12 +67,18 @@ export const checkFriendship = async (req, res, next) => {
     const notFriends = results.filter(Boolean);
 
     if (notFriends.length > 0) {
+      if (hasRecipient && suppliedMemberIds.length === 0) {
+        return res
+          .status(403)
+          .json({ message: "Bạn chưa kết bạn với người này" });
+      }
+
       return res
         .status(403)
         .json({ message: "Bạn chỉ có thể thêm bạn bè vào nhóm.", notFriends });
     }
 
-    next();
+    return next();
   } catch (error) {
     console.error("Lỗi xảy ra khi checkFriendship:", error);
     return res.status(500).json({ message: "Lỗi hệ thống" });

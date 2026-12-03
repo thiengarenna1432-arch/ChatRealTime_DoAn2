@@ -65,6 +65,26 @@ Tài liệu này giải thích **mỗi bài kiểm thử tồn tại để bảo
 - **Cách chạy:** `npm run test:security` từ thư mục `backend/`.
 - **Điều kiện:** backend đang chạy; dùng token và hội thoại thử nghiệm theo cấu hình trong `README.md`.
 
+### 2.5. Security — kiểm tra tình bạn khi thêm thành viên nhóm
+
+**File:** `security/friendship-authorization.test.js`
+
+- **Loại:** Unit test / regression test.
+- **Mục đích:** bảo đảm middleware `checkFriendship()` xác minh toàn bộ ID mà request cung cấp, bao gồm `recipientId` và từng phần tử của `memberIds`.
+- **Lý do tồn tại:** trước đây, khi `recipientId` là bạn bè, middleware có thể cho request đi tiếp mà không kiểm tra danh sách `memberIds`. Request tạo nhóm vì vậy có thể chứa người không phải bạn bè.
+- **Các hành vi được kiểm tra:**
+  - Từ chối người không phải bạn bè trong `memberIds` ngay cả khi `recipientId` là bạn bè.
+  - Cho phép tạo nhóm khi mọi thành viên đều là bạn bè.
+  - Giữ nguyên trường hợp tin nhắn trực tiếp hợp lệ chỉ cung cấp `recipientId`.
+  - Từ chối `memberIds` không phải mảng trước khi truy vấn tình bạn.
+  - Từ chối tự thêm chính người gửi, kể cả khi ID có khác biệt chữ hoa/thường.
+- **Cách chạy riêng:** `npm run test:friendship-authorization` từ thư mục `backend/`.
+- **Điều kiện:** không cần backend đang chạy hoặc MongoDB; test dùng `node:test` để mock `Friend.findOne`.
+- **Giới hạn:** test kiểm tra trực tiếp middleware, không gọi endpoint tạo nhóm hoặc xác minh tích hợp với MongoDB.
+- **Khi nên chạy:** khi sửa `checkFriendship()`, middleware tạo nhóm hoặc cách chuẩn hóa/kiểm tra ID thành viên.
+
+Lệnh `npm run test:security` bao gồm hai integration test phân quyền hiện có và unit/regression test này. Hai integration test vẫn cần cấu hình môi trường theo `README.md`.
+
 ## 3. Quy tắc cập nhật danh mục
 
 Khi thêm, đổi tên, di chuyển hoặc xóa một file test:

@@ -7,7 +7,8 @@
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "test:messages": "node --test tests/messages/message-pagination.test.js tests/messages/message-consistency.test.js",
-    "test:security": "node --test tests/security/conversation-authorization.test.js tests/security/socket-room-authorization.test.js",
+    "test:security": "node --test tests/security/conversation-authorization.test.js tests/security/socket-room-authorization.test.js tests/security/friendship-authorization.test.js",
+    "test:friendship-authorization": "node --test tests/security/friendship-authorization.test.js",
     "test:message-pagination": "node --test tests/messages/message-pagination.test.js",
     "test:message-consistency": "node --test tests/messages/message-consistency.test.js"
   },

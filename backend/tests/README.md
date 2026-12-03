@@ -26,6 +26,7 @@ backend/
     │   ├── message-pagination.test.js
     │   └── message-consistency.test.js
     └── security/
+        ├── friendship-authorization.test.js
         ├── conversation-authorization.test.js
         └── socket-room-authorization.test.js
 ```
@@ -40,6 +41,7 @@ backend/
 | `tests/messages/message-consistency.test.js` | Kiểm tra cập nhật Message/Conversation trong transaction và các tình huống đồng thời |
 | `tests/messages/` | Các bài kiểm thử thuộc nghiệp vụ tin nhắn: phân trang và tính nhất quán |
 | `tests/security/` | Các bài kiểm thử liên quan đến bảo mật và phân quyền |
+| `friendship-authorization.test.js` | Unit/regression test kiểm tra toàn bộ ID khi kiểm tra tình bạn và tạo nhóm |
 | `conversation-authorization.test.js` | Kiểm tra quyền đọc lịch sử, đánh dấu đã xem và gửi tin nhắn nhóm |
 | `socket-room-authorization.test.js` | Kiểm tra quyền tham gia phòng Socket.IO |
 
@@ -160,7 +162,7 @@ Chạy bộ kiểm thử:
 npm run test:security
 ```
 
-Lệnh này được khai báo trong `backend/package.json` và chạy hai file kiểm thử trong `tests/security/`.
+Lệnh này được khai báo trong `backend/package.json` và chạy hai integration test cần backend/token cùng một unit/regression test kiểm tra middleware tình bạn. Vì vậy, khi chạy toàn bộ lệnh cần chuẩn bị các biến môi trường cho hai integration test như hướng dẫn phía trên.
 
 Sau khi chạy xong, có thể xóa các biến môi trường khỏi phiên PowerShell hiện tại:
 
@@ -183,6 +185,12 @@ Hoặc:
 
 ```powershell
 node --test tests/security/socket-room-authorization.test.js
+```
+
+Unit/regression test kiểm tra middleware tình bạn không cần khởi động backend hoặc MongoDB. Có thể chạy riêng bằng:
+
+```powershell
+npm run test:friendship-authorization
 ```
 
 ## 6. Các kiểm tra bảo mật hiện có
@@ -209,6 +217,22 @@ File: `security/socket-room-authorization.test.js`
 | Thành viên hợp lệ yêu cầu tham gia phòng | Acknowledgment có `ok: true` và đúng `conversationId` |
 
 Khi thêm kiểm thử Socket.IO, cần bảo đảm socket được ngắt kết nối sau khi test kết thúc. Điều này tránh để lại kết nối mở và làm ảnh hưởng các lần chạy sau.
+
+### 6.3. Kiểm tra quyền thêm thành viên nhóm
+
+File: `security/friendship-authorization.test.js`
+
+Đây là unit/regression test gọi trực tiếp middleware `checkFriendship()` và mock truy vấn `Friend.findOne`; test không khởi động API server hoặc kết nối MongoDB.
+
+| Tình huống | Kết quả mong đợi |
+|---|---|
+| `recipientId` là bạn nhưng `memberIds` chứa người không phải bạn | HTTP 403; middleware không gọi `next()` |
+| Tất cả thành viên được yêu cầu đều là bạn | Middleware gọi `next()` |
+| Tạo cuộc trò chuyện trực tiếp với `recipientId` là bạn | Middleware gọi `next()` |
+| `memberIds` không phải mảng | HTTP 400; không truy vấn tình bạn |
+| Danh sách thành viên có ID của chính người gửi, kể cả khác chữ hoa/thường | HTTP 400; không truy vấn tình bạn |
+
+Chạy riêng bằng `npm run test:friendship-authorization`. Test này tập trung vào logic middleware; nó không thay thế integration test gọi endpoint tạo nhóm với MongoDB thật.
 
 ## 7. Cách đọc kết quả kiểm thử
 
