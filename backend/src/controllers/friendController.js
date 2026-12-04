@@ -2,10 +2,15 @@ import Friend from "../models/Friend.js";
 import User from "../models/User.js";
 import FriendRequest from "../models/FriendRequest.js";
 
+const isDuplicateKeyError = (error) =>
+  error?.code === 11000 || error?.code === 11001;
+
+const getFriendRequestPairKey = (from, to) =>
+  [String(from), String(to)].sort().join(":");
+
 export const sendFriendRequest = async (req, res) => {
   try {
     const { to, message } = req.body;
-
     const from = req.user._id;
 
     if (from.toString() === to.toString()) {
@@ -42,12 +47,13 @@ export const sendFriendRequest = async (req, res) => {
     }
 
     if (existingRequest) {
-      return res.status(400).json({ message: "Đã có lời mời kết bạn đang chờ" });
+      return res.status(409).json({ message: "Đã có lời mời kết bạn đang chờ" });
     }
 
     const request = await FriendRequest.create({
       from,
       to,
+      pairKey: getFriendRequestPairKey(from, to),
       message,
     });
 
@@ -55,6 +61,10 @@ export const sendFriendRequest = async (req, res) => {
       .status(201)
       .json({ message: "Gửi lời mời kết bạn thành công", request });
   } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      return res.status(409).json({ message: "Đã có lời mời kết bạn đang chờ" });
+    }
+
     console.error("Lỗi khi gửi yêu cầu kết bạn", error);
     return res.status(500).json({ message: "Lỗi hệ thống" });
   }
@@ -77,7 +87,6 @@ export const acceptFriendRequest = async (req, res) => {
         .json({ message: "Bạn không có quyền chấp nhận lời mời này" });
     }
 
-    // Kiểm tra đã là bạn bè chưa (tránh duplicate key error)
     const alreadyFriends = await Friend.findOne({
       $or: [
         { userA: request.from, userB: request.to },
@@ -90,7 +99,7 @@ export const acceptFriendRequest = async (req, res) => {
       return res.status(400).json({ message: "Hai người đã là bạn bè" });
     }
 
-    const friend = await Friend.create({
+    await Friend.create({
       userA: request.from,
       userB: request.to,
     });
@@ -110,6 +119,12 @@ export const acceptFriendRequest = async (req, res) => {
       },
     });
   } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      return res.status(409).json({
+        message: "Lời mời đã được xử lý hoặc hai người đã là bạn bè",
+      });
+    }
+
     console.error("Lỗi khi chấp nhận lời mời kết bạn", error);
     return res.status(500).json({ message: "Lỗi hệ thống" });
   }
@@ -146,14 +161,7 @@ export const getAllFriends = async (req, res) => {
     const userId = req.user._id;
 
     const friendships = await Friend.find({
-      $or: [
-        {
-          userA: userId,
-        },
-        {
-          userB: userId,
-        },
-      ],
+      $or: [{ userA: userId }, { userB: userId }],
     })
       .populate("userA", "_id displayName avatarUrl username")
       .populate("userB", "_id displayName avatarUrl username")
@@ -163,8 +171,10 @@ export const getAllFriends = async (req, res) => {
       return res.status(200).json({ friends: [] });
     }
 
-    const friends = friendships.map((f) =>
-      f.userA._id.toString() === userId.toString() ? f.userB : f.userA
+    const friends = friendships.map((friendship) =>
+      friendship.userA._id.toString() === userId.toString()
+        ? friendship.userB
+        : friendship.userA
     );
 
     return res.status(200).json({ friends });
@@ -177,7 +187,6 @@ export const getAllFriends = async (req, res) => {
 export const getFriendRequests = async (req, res) => {
   try {
     const userId = req.user._id;
-
     const populateFields = "_id username displayName avatarUrl";
 
     const [sent, received] = await Promise.all([

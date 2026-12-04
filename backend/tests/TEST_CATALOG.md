@@ -1,13 +1,16 @@
 # Danh mục kiểm thử backend
 
-Tài liệu này giải thích **mỗi bài kiểm thử tồn tại để bảo vệ hành vi nào**, lỗi hoặc rủi ro nào khiến nó cần thiết, và khi nào lập trình viên nên chạy lại. Đây không phải hướng dẫn cài đặt hay thay thế phần mô tả chi tiết trong mã nguồn.
+Tài liệu này giải thích **mỗi bài kiểm thử tồn tại để bảo vệ hành vi nào**, rủi ro nào khiến nó cần thiết, giới hạn của nó và khi nào nên chạy lại.
+
+Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `README.md`. Tài liệu này tập trung vào nội dung kỹ thuật của từng test.
 
 ## 1. Quy ước
 
-- **Regression test (kiểm thử hồi quy):** giữ lại sau khi sửa lỗi để phát hiện lỗi cũ quay trở lại.
-- **Unit test:** kiểm tra một đơn vị logic nhỏ, thường không cần khởi động server hoặc kết nối cơ sở dữ liệu.
-- **Integration test:** kiểm tra sự phối hợp giữa nhiều thành phần, ví dụ API, middleware, Socket.IO hoặc cơ sở dữ liệu.
-- Test không phải script dùng một lần. Chỉ xóa khi hành vi được kiểm tra đã bị loại bỏ hoặc test được thay thế; khi xóa phải cập nhật danh mục này.
+- **Regression test:** giữ lại sau khi sửa lỗi để phát hiện lỗi cũ quay trở lại.
+- **Unit test:** kiểm tra logic cô lập, không cần backend hoặc MongoDB thật.
+- **Integration test:** kiểm tra sự phối hợp giữa nhiều thành phần thật, ví dụ API, Socket.IO hoặc MongoDB.
+- Test không phải script dùng một lần. Chỉ xóa khi hành vi được kiểm tra đã bị loại bỏ hoặc test được thay thế.
+- **PASS** nghĩa là assertion chạy và đạt; **FAIL** nghĩa là assertion không đạt; **SKIP** nghĩa là test không được thực thi và không được tính là PASS.
 
 ## 2. Danh mục hiện tại
 
@@ -15,84 +18,102 @@ Tài liệu này giải thích **mỗi bài kiểm thử tồn tại để bảo
 
 **File:** `messages/message-pagination.test.js`
 
-- **Loại:** Unit test / regression test.
-- **Mục đích:** bảo vệ quy tắc đọc và tạo cursor phân trang lịch sử tin nhắn.
-- **Lý do tồn tại:** lỗi phân trang trước đây tạo cursor từ bản ghi lookahead (bản ghi lấy thêm để xác định còn trang sau), thay vì bản ghi cuối thực sự trả về. Trang kế tiếp vì vậy có thể bỏ qua một tin nhắn.
-- **Các hành vi được kiểm tra:**
-  - Chấp nhận giới hạn trang trong khoảng hỗ trợ.
-  - Từ chối giới hạn không hợp lệ hoặc vượt mức.
-  - Từ chối cursor sai định dạng và cursor cũ chỉ chứa timestamp.
-  - Cursor mới chứa cả `createdAt` và `_id`, hỗ trợ thứ tự ổn định khi nhiều tin nhắn có cùng thời điểm.
-- **Khi nên chạy:** khi sửa parser/cursor, API lấy lịch sử, điều kiện truy vấn, thứ tự sắp xếp hoặc giới hạn số tin nhắn.
-- **Cách chạy riêng:** `npm run test:message-pagination` từ thư mục `backend/`. Để chạy toàn bộ nhóm tin nhắn, dùng `npm run test:messages`.
-
-**Giới hạn:** bài test này kiểm tra logic parse/tạo cursor; nó không thay thế kiểm thử tích hợp với MongoDB hoặc kiểm tra thủ công qua Postman.
+- **Loại:** Unit/regression test.
+- **Mục đích:** bảo vệ parser và cách tạo cursor phân trang ổn định theo `createdAt` và `_id`.
+- **Khi nên chạy:** khi sửa parser/cursor, truy vấn lịch sử, thứ tự sắp xếp hoặc giới hạn số tin nhắn.
+- **Cách chạy:** `npm run test:message-pagination`; toàn nhóm: `npm run test:messages`.
 
 ### 2.2. Messages — tính nhất quán khi gửi đồng thời
 
 **File:** `messages/message-consistency.test.js`
 
-- **Loại:** Unit test và integration test / regression test.
-- **Mục đích:** bảo vệ việc tạo Message và cập nhật Conversation trong cùng MongoDB transaction.
-- **Các hành vi được kiểm tra:**
-  - Update unread count dùng phép tăng nguyên tử; sender được đặt về 0.
-  - `lastMessage` chọn theo `createdAt`, sau đó dùng `_id` để phân định khi timestamp trùng.
-  - Hai và mười tin nhắn nhóm gửi đồng thời không làm mất unread increment.
-  - Tạo direct conversation và tin nhắn đầu tiên được commit cùng nhau.
-  - Lỗi sau khi insert Message làm transaction rollback.
-  - Mark-as-seen từ snapshot cũ không xóa unread của tin nhắn đến sau.
-- **Cách chạy:** `npm run test:message-consistency` từ thư mục `backend/`.
-- **Điều kiện integration:** biến `MESSAGE_CONSISTENCY_TEST_MONGODB_URI` phải trỏ đến database riêng có tên chứa `test`, khác database ứng dụng và chạy trên Replica Set hoặc sharded cluster.
-- **Giới hạn:** khi không có URI test riêng, integration cases bị SKIP; các unit assertions vẫn chạy. Xem hướng dẫn cấu hình trong `README.md`.
+- **Loại:** Unit test và MongoDB integration test.
+- **Mục đích:** bảo vệ transaction tạo Message/Conversation, unread counter, lastMessage và mark-as-seen khi có thao tác đồng thời.
+- **Điều kiện integration:** `MESSAGE_CONSISTENCY_TEST_MONGODB_URI` phải trỏ đến database riêng có tên chứa `test`, trên Replica Set hoặc sharded cluster.
+- **Cách chạy:** `npm run test:message-consistency`; toàn nhóm: `npm run test:messages`.
+- **Giới hạn:** nếu thiếu URI test riêng, integration cases bị SKIP; unit assertions vẫn chạy.
 
 ### 2.3. Security — phân quyền hội thoại
 
 **File:** `security/conversation-authorization.test.js`
 
 - **Loại:** Integration test.
-- **Mục đích:** bảo đảm người không thuộc hội thoại không thể đọc lịch sử, đánh dấu đã xem hoặc gửi tin nhắn trái phép; đồng thời thành viên hợp lệ vẫn dùng được API.
-- **Khi nên chạy:** khi sửa middleware xác thực, kiểm tra thành viên, API lịch sử tin nhắn, API đánh dấu đã xem hoặc gửi tin nhắn.
-- **Cách chạy:** `npm run test:security` từ thư mục `backend/`.
-- **Điều kiện:** backend và MongoDB test/local đang chạy; cần token của tài khoản thành viên và người ngoài cùng ID hội thoại thử nghiệm theo hướng dẫn trong `README.md`.
+- **Mục đích:** người ngoài hội thoại không thể đọc lịch sử, đánh dấu đã xem hoặc gửi tin nhắn trái phép; thành viên hợp lệ vẫn sử dụng được API.
+- **Điều kiện:** backend local và database test đang chạy; cần token và ID hội thoại thử nghiệm.
+- **Cách chạy local:** `npm run test:security:local` tự chuẩn bị tài khoản, token và fixture.
+- **Cách chạy mức thấp:** `npm run test:security` khi các biến `SECURITY_TEST_*` đã được chuẩn bị trước.
 
 ### 2.4. Security — phân quyền Socket.IO room
 
 **File:** `security/socket-room-authorization.test.js`
 
 - **Loại:** Integration test.
-- **Mục đích:** xác minh chỉ thành viên hợp lệ mới được tham gia phòng Socket.IO của hội thoại.
-- **Khi nên chạy:** khi sửa xác thực socket, logic tham gia/rời phòng hoặc kiểm tra quyền thành viên.
-- **Cách chạy:** `npm run test:security` từ thư mục `backend/`.
-- **Điều kiện:** backend đang chạy; dùng token và hội thoại thử nghiệm theo cấu hình trong `README.md`.
+- **Mục đích:** chỉ thành viên hợp lệ mới được tham gia phòng Socket.IO; server khôi phục room của thành viên sau khi kết nối.
+- **Điều kiện:** backend local đang chạy với token và hội thoại thử nghiệm.
+- **Cách chạy:** `npm run test:security:local`; hoặc `npm run test:security` khi đã tự chuẩn bị biến môi trường.
 
 ### 2.5. Security — kiểm tra tình bạn khi thêm thành viên nhóm
 
 **File:** `security/friendship-authorization.test.js`
 
-- **Loại:** Unit test / regression test.
-- **Mục đích:** bảo đảm middleware `checkFriendship()` xác minh toàn bộ ID mà request cung cấp, bao gồm `recipientId` và từng phần tử của `memberIds`.
-- **Lý do tồn tại:** trước đây, khi `recipientId` là bạn bè, middleware có thể cho request đi tiếp mà không kiểm tra danh sách `memberIds`. Request tạo nhóm vì vậy có thể chứa người không phải bạn bè.
+- **Loại:** Unit/regression test.
+- **Mục đích:** middleware `checkFriendship()` xác minh toàn bộ ID trong `recipientId` và `memberIds`.
+- **Hành vi:** từ chối người không phải bạn, cho phép thành viên hợp lệ, giữ luồng direct-message hợp lệ, từ chối `memberIds` sai kiểu và từ chối tự thêm chính mình.
+- **Điều kiện:** không cần server hoặc MongoDB; mock `Friend.findOne`.
+- **Cách chạy riêng:** `npm run test:friendship-authorization`; cũng được gọi trong nhóm Security.
+
+### 2.6. Friendship — race condition FriendRequest/Friend
+
+**File:** `friendship/friend-request-race.test.js`
+
+- **Loại:** Unit/regression test có điều phối đồng thời bằng Promise barrier; không kết nối MongoDB thật.
+- **Mục đích:** bảo vệ tính duy nhất của lời mời kết bạn không phụ thuộc chiều gửi và cách Controller phản hồi khi hai thao tác cùng tranh chấp.
 - **Các hành vi được kiểm tra:**
-  - Từ chối người không phải bạn bè trong `memberIds` ngay cả khi `recipientId` là bạn bè.
-  - Cho phép tạo nhóm khi mọi thành viên đều là bạn bè.
-  - Giữ nguyên trường hợp tin nhắn trực tiếp hợp lệ chỉ cung cấp `recipientId`.
-  - Từ chối `memberIds` không phải mảng trước khi truy vấn tình bạn.
-  - Từ chối tự thêm chính người gửi, kể cả khi ID có khác biệt chữ hoa/thường.
-- **Cách chạy riêng:** `npm run test:friendship-authorization` từ thư mục `backend/`.
-- **Điều kiện:** không cần backend đang chạy hoặc MongoDB; test dùng `node:test` để mock `Friend.findOne`.
-- **Giới hạn:** test kiểm tra trực tiếp middleware, không gọi endpoint tạo nhóm hoặc xác minh tích hợp với MongoDB.
-- **Khi nên chạy:** khi sửa `checkFriendship()`, middleware tạo nhóm hoặc cách chuẩn hóa/kiểm tra ID thành viên.
+  - Schema tự tạo `pairKey` chuẩn hóa và khai báo unique partial index.
+  - **RC01:** A→B và B→A đồng thời chỉ lưu một lời mời; request thắng trả 201, request thua trả 409.
+  - **RC02:** hai request cùng chiều đồng thời chỉ lưu một lời mời; request thua trả 409 thay vì 500.
+  - **RC03:** hai lần chấp nhận đồng thời chỉ tạo một quan hệ bạn bè; request thua trả 409 thay vì 500.
+  - **RC04:** không tạo lời mời nếu hai người đã là bạn.
+  - **RC05:** không cho phép gửi lời mời cho chính mình.
+  - **RC06:** lời mời bình thường lưu đúng `from`, `to` và `pairKey`.
+- **Cách chạy riêng:** `npm run test:friendship-race`.
+- **Giới hạn:** barrier và mock mô phỏng tranh chấp ở tầng Controller; test schema kiểm tra khai báo index, nhưng không chứng minh MongoDB mục tiêu đã có index. Cần chạy migration và xác minh index trên database triển khai.
+- **Khi nên chạy:** khi sửa FriendRequest model, friendController, xử lý duplicate key hoặc luồng chấp nhận lời mời.
 
-Lệnh `npm run test:security` bao gồm hai integration test phân quyền hiện có và unit/regression test này. Hai integration test vẫn cần cấu hình môi trường theo `README.md`.
+## 3. Lệnh chạy và lựa chọn test
 
-## 3. Quy tắc cập nhật danh mục
+Chạy tại thư mục `backend/`:
 
-Khi thêm, đổi tên, di chuyển hoặc xóa một file test:
+| Lệnh | Phạm vi | Điều kiện |
+|---|---|---|
+| `npm run test:message-pagination` | Chỉ test phân trang | Không cần server/MongoDB |
+| `npm run test:message-consistency` | Test tính nhất quán tin nhắn | Unit chạy độc lập; MongoDB integration cần URI test riêng |
+| `npm run test:messages` | Toàn bộ nhóm Messages | Integration có thể SKIP nếu thiếu URI |
+| `npm run test:friendship-authorization` | Middleware kiểm tra tình bạn | Không cần server/MongoDB |
+| `npm run test:friendship-race` | Race condition FriendRequest/Friend | Không cần server/MongoDB |
+| `npm run test:security:local` | Tự chuẩn bị fixture/token rồi chạy Security | Backend local và database test; cần nhập mật khẩu |
+| `npm run test:security` | Chạy trực tiếp các file Security | Phải tự chuẩn bị đủ biến `SECURITY_TEST_*` |
+| `npm run test:all` | Messages → Security local → Friendship race | Backend local; nhập mật khẩu; MongoDB integration Messages cần URI riêng |
 
-1. Ghi tên file và nhóm chức năng tương ứng.
-2. Giải thích ngắn gọn mục đích và lý do cần test.
-3. Nêu loại test, hành vi được kiểm tra và khi nào nên chạy.
-4. Ghi lệnh chạy cùng điều kiện môi trường nếu có.
-5. Nếu test chỉ kiểm tra một phần (ví dụ unit test không kết nối database), ghi rõ giới hạn để tránh hiểu nhầm rằng toàn bộ luồng đã được xác minh.
+`test:all` chạy tuần tự bằng `&&`; nhóm sau không chạy nếu nhóm trước thất bại. Đây là lệnh tương tác dành cho local, không phải lệnh CI/headless. Chi tiết chuẩn bị môi trường và tác động dữ liệu xem `README.md`.
 
-Không tạo tài liệu Markdown riêng cho từng test theo mặc định. Chỉ tách riêng khi một bộ test có quy trình phức tạp hoặc cần hướng dẫn độc lập.
+Test SKIP không được tính là PASS; cần xem số lượng `skipped` trong tổng kết.
+
+## 4. Công cụ migration FriendRequest pairKey
+
+Migration không phải bài test và không nằm trong `test:all`.
+
+Trước khi triển khai phiên bản có unique pairKey lên database đã có dữ liệu:
+
+1. Sao lưu database và chạy migration trong môi trường kiểm thử trước.
+2. Đảm bảo ứng dụng không tiếp tục ghi FriendRequest trong thời gian migration.
+3. Chạy `npm run migrate:friend-request-pair-key` từ thư mục `backend/`.
+4. Migration kiểm tra các cặp trùng trước. Nếu có A→B và B→A hoặc nhiều bản ghi cùng cặp, script báo ID và dừng; **không tự xóa hoặc chọn bản ghi**.
+5. Chỉ khi không có cặp trùng, script mới backfill `pairKey` và tạo unique partial index `friendrequest_pair_unique`.
+6. Xác minh index trong MongoDB trước khi mở lại traffic.
+
+Không bỏ qua migration khi triển khai lên database có FriendRequest cũ. Unique index trong schema chỉ là khai báo; dữ liệu cũ phải được backfill và index phải tồn tại thực tế.
+
+## 5. Quy tắc cập nhật danh mục
+
+Khi thêm, đổi tên, di chuyển hoặc xóa test, cập nhật file này với tên file, loại test, mục đích, hành vi được kiểm tra, lệnh chạy và giới hạn môi trường. Không tạo tài liệu Markdown riêng cho từng test theo mặc định.
