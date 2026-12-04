@@ -22,9 +22,19 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 - **Mục đích:** bảo vệ danh sách MIME được phép, nhận diện chữ ký JPEG/PNG/WebP/GIF, từ chối file không phải ảnh hoặc MIME khai báo không khớp nội dung.
 - **Kiểm tra thêm:** chuẩn hóa lỗi Multer; ảnh chat dùng thư mục Cloudinary riêng và không áp dụng crop avatar; luồng upload avatar giữ nguyên thư mục và transformation hiện tại.
 - **Cách chạy:** `npm run test:image-upload`.
-- **Giới hạn:** test chữ ký file không thay thế kiểm thử upload end-to-end với Cloudinary thật. API upload ảnh chat được bổ sung ở RC2.
+- **Giới hạn:** test chữ ký file không thay thế kiểm thử upload end-to-end với Cloudinary thật. API và kiểm tra quyền upload được kiểm tra riêng trong `images/image-upload-api.test.js`.
 
-### 2.2. Messages — phân trang lịch sử tin nhắn
+### 2.2. Images — API upload ảnh chat
+
+**File:** `images/image-upload-api.test.js`
+
+- **Loại:** Integration test ở tầng Express route với Conversation và Cloudinary được mock.
+- **Mục đích:** bảo vệ endpoint `POST /api/images/chat/:conversationId`, xác minh quyền participant trước khi Multer nhận file và chỉ trả URL ảnh sau upload thành công.
+- **Hành vi:** thành viên direct/group được upload; người ngoài, conversation không hợp lệ/không tồn tại, thiếu file, file giả, MIME không hỗ trợ, file quá 5 MB và lỗi Cloudinary đều được xử lý đúng. Không chấp nhận URL tùy ý trong body.
+- **Cách chạy:** `npm run test:image-upload-api`.
+- **Giới hạn:** test không gọi Cloudinary thật hoặc xác minh JWT; lớp `protectedRoute` được gắn toàn cục trong `server.js` trước các private routes.
+
+### 2.3. Messages — phân trang lịch sử tin nhắn
 
 **File:** `messages/message-pagination.test.js`
 
@@ -33,7 +43,7 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 - **Khi nên chạy:** khi sửa parser/cursor, truy vấn lịch sử, thứ tự sắp xếp hoặc giới hạn số tin nhắn.
 - **Cách chạy:** `npm run test:message-pagination`; toàn nhóm: `npm run test:messages`.
 
-### 2.3. Messages — tính nhất quán khi gửi đồng thời
+### 2.4. Messages — tính nhất quán khi gửi đồng thời
 
 **File:** `messages/message-consistency.test.js`
 
@@ -43,7 +53,7 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 - **Cách chạy:** `npm run test:message-consistency`; toàn nhóm: `npm run test:messages`.
 - **Giới hạn:** nếu thiếu URI test riêng, integration cases bị SKIP; unit assertions vẫn chạy.
 
-### 2.4. Security — phân quyền hội thoại
+### 2.5. Security — phân quyền hội thoại
 
 **File:** `security/conversation-authorization.test.js`
 
@@ -53,7 +63,7 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 - **Cách chạy local:** `npm run test:security:local` tự chuẩn bị tài khoản, token và fixture.
 - **Cách chạy mức thấp:** `npm run test:security` khi các biến `SECURITY_TEST_*` đã được chuẩn bị trước.
 
-### 2.5. Security — phân quyền Socket.IO room
+### 2.6. Security — phân quyền Socket.IO room
 
 **File:** `security/socket-room-authorization.test.js`
 
@@ -62,7 +72,7 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 - **Điều kiện:** backend local đang chạy với token và hội thoại thử nghiệm.
 - **Cách chạy:** `npm run test:security:local`; hoặc `npm run test:security` khi đã tự chuẩn bị biến môi trường.
 
-### 2.6. Security — kiểm tra tình bạn khi thêm thành viên nhóm
+### 2.7. Security — kiểm tra tình bạn khi thêm thành viên nhóm
 
 **File:** `security/friendship-authorization.test.js`
 
@@ -72,7 +82,7 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 - **Điều kiện:** không cần server hoặc MongoDB; mock `Friend.findOne`.
 - **Cách chạy riêng:** `npm run test:friendship-authorization`; cũng được gọi trong nhóm Security.
 
-### 2.7. Friendship — race condition FriendRequest/Friend
+### 2.8. Friendship — race condition FriendRequest/Friend
 
 **File:** `friendship/friend-request-race.test.js`
 
@@ -96,6 +106,8 @@ Chạy tại thư mục `backend/`:
 
 | Lệnh | Phạm vi | Điều kiện |
 |---|---|---|
+| `npm run test:image-upload` | Unit test upload middleware | Không cần server/Cloudinary thật/MongoDB |
+| `npm run test:image-upload-api` | API upload ảnh chat và phân quyền | Express route; mock Conversation/Cloudinary |
 | `npm run test:message-pagination` | Chỉ test phân trang | Không cần server/MongoDB |
 | `npm run test:message-consistency` | Test tính nhất quán tin nhắn | Unit chạy độc lập; MongoDB integration cần URI test riêng |
 | `npm run test:messages` | Toàn bộ nhóm Messages | Integration có thể SKIP nếu thiếu URI |

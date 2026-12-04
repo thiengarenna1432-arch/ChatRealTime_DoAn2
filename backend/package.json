@@ -15,6 +15,7 @@
     "test:message-pagination": "node --test tests/messages/message-pagination.test.js",
     "test:message-consistency": "node --test tests/messages/message-consistency.test.js",
     "test:image-upload": "node --test tests/image-upload.test.js",
+    "test:image-upload-api": "node --test tests/images/image-upload-api.test.js",
     "migrate:friend-request-pair-key": "node scripts/migrate-friend-request-pair-key.js"
   },
   "keywords": [],
