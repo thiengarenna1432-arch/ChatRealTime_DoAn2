@@ -75,8 +75,8 @@
     );
     --gradient-chat: linear-gradient(
       135deg,
-      hsl(280, 100%, 65%),
-      hsl(320, 100%, 70%)
+      hsl(234, 100%, 65%),
+      hsl(275, 100%, 70%)
     );
     --gradient-accent: linear-gradient(
       90deg,
