@@ -14,6 +14,7 @@
     "test:friendship-authorization": "node --test tests/security/friendship-authorization.test.js",
     "test:message-pagination": "node --test tests/messages/message-pagination.test.js",
     "test:message-consistency": "node --test tests/messages/message-consistency.test.js",
+    "test:image-upload": "node --test tests/image-upload.test.js",
     "migrate:friend-request-pair-key": "node scripts/migrate-friend-request-pair-key.js"
   },
   "keywords": [],

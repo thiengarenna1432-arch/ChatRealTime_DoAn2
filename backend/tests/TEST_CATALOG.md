@@ -14,7 +14,17 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 
 ## 2. Danh mục hiện tại
 
-### 2.1. Messages — phân trang lịch sử tin nhắn
+### 2.1. Images — kiểm tra upload ảnh chat
+
+**File:** `image-upload.test.js`
+
+- **Loại:** Unit/regression test.
+- **Mục đích:** bảo vệ danh sách MIME được phép, nhận diện chữ ký JPEG/PNG/WebP/GIF, từ chối file không phải ảnh hoặc MIME khai báo không khớp nội dung.
+- **Kiểm tra thêm:** chuẩn hóa lỗi Multer; ảnh chat dùng thư mục Cloudinary riêng và không áp dụng crop avatar; luồng upload avatar giữ nguyên thư mục và transformation hiện tại.
+- **Cách chạy:** `npm run test:image-upload`.
+- **Giới hạn:** test chữ ký file không thay thế kiểm thử upload end-to-end với Cloudinary thật. API upload ảnh chat được bổ sung ở RC2.
+
+### 2.2. Messages — phân trang lịch sử tin nhắn
 
 **File:** `messages/message-pagination.test.js`
 
@@ -23,7 +33,7 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 - **Khi nên chạy:** khi sửa parser/cursor, truy vấn lịch sử, thứ tự sắp xếp hoặc giới hạn số tin nhắn.
 - **Cách chạy:** `npm run test:message-pagination`; toàn nhóm: `npm run test:messages`.
 
-### 2.2. Messages — tính nhất quán khi gửi đồng thời
+### 2.3. Messages — tính nhất quán khi gửi đồng thời
 
 **File:** `messages/message-consistency.test.js`
 
@@ -33,7 +43,7 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 - **Cách chạy:** `npm run test:message-consistency`; toàn nhóm: `npm run test:messages`.
 - **Giới hạn:** nếu thiếu URI test riêng, integration cases bị SKIP; unit assertions vẫn chạy.
 
-### 2.3. Security — phân quyền hội thoại
+### 2.4. Security — phân quyền hội thoại
 
 **File:** `security/conversation-authorization.test.js`
 
@@ -43,7 +53,7 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 - **Cách chạy local:** `npm run test:security:local` tự chuẩn bị tài khoản, token và fixture.
 - **Cách chạy mức thấp:** `npm run test:security` khi các biến `SECURITY_TEST_*` đã được chuẩn bị trước.
 
-### 2.4. Security — phân quyền Socket.IO room
+### 2.5. Security — phân quyền Socket.IO room
 
 **File:** `security/socket-room-authorization.test.js`
 
@@ -52,7 +62,7 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 - **Điều kiện:** backend local đang chạy với token và hội thoại thử nghiệm.
 - **Cách chạy:** `npm run test:security:local`; hoặc `npm run test:security` khi đã tự chuẩn bị biến môi trường.
 
-### 2.5. Security — kiểm tra tình bạn khi thêm thành viên nhóm
+### 2.6. Security — kiểm tra tình bạn khi thêm thành viên nhóm
 
 **File:** `security/friendship-authorization.test.js`
 
@@ -62,7 +72,7 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 - **Điều kiện:** không cần server hoặc MongoDB; mock `Friend.findOne`.
 - **Cách chạy riêng:** `npm run test:friendship-authorization`; cũng được gọi trong nhóm Security.
 
-### 2.6. Friendship — race condition FriendRequest/Friend
+### 2.7. Friendship — race condition FriendRequest/Friend
 
 **File:** `friendship/friend-request-race.test.js`
 

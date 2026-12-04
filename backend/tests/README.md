@@ -108,6 +108,7 @@ Chạy các lệnh tại thư mục `backend/`.
 
 | Lệnh | Phạm vi | Điều kiện |
 |---|---|---|
+| `npm run test:image-upload` | Kiểm tra upload ảnh chat | Không cần server, Cloudinary thật hoặc MongoDB |
 | `npm run test:message-pagination` | Chỉ test phân trang | Không cần server/MongoDB |
 | `npm run test:message-consistency` | Test tính nhất quán tin nhắn | Unit chạy độc lập; MongoDB integration cần URI test riêng |
 | `npm run test:messages` | Toàn bộ nhóm Messages | Integration có thể SKIP nếu thiếu URI |
