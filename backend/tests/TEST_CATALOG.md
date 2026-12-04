@@ -49,11 +49,22 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 
 - **Loại:** Unit test và MongoDB integration test.
 - **Mục đích:** bảo vệ transaction tạo Message/Conversation, unread counter, lastMessage và mark-as-seen khi có thao tác đồng thời.
+- **Ảnh đính kèm:** kiểm tra tin nhắn chỉ có ảnh hoặc có cả văn bản và ảnh ở Direct/Group; imgUrl được lưu trong Message và lastMessage preview.
 - **Điều kiện integration:** `MESSAGE_CONSISTENCY_TEST_MONGODB_URI` phải trỏ đến database riêng có tên chứa `test`, trên Replica Set hoặc sharded cluster.
 - **Cách chạy:** `npm run test:message-consistency`; toàn nhóm: `npm run test:messages`.
 - **Giới hạn:** nếu thiếu URI test riêng, integration cases bị SKIP; unit assertions vẫn chạy.
 
-### 2.5. Security — phân quyền hội thoại
+### 2.5. Messages — phát ảnh qua Socket.IO
+
+**File:** `messages/message-socket-image.test.js`
+
+- **Loại:** Integration test Socket.IO cục bộ.
+- **Mục đích:** bảo vệ payload sự kiện `new-message` khi gửi ảnh ở Direct và Group.
+- **Hành vi:** kiểm tra bốn trường hợp: Direct chỉ có ảnh, Direct có văn bản và ảnh, Group chỉ có ảnh, Group có văn bản và ảnh. Client tham gia room nhận đúng `message.imgUrl`, `conversation.lastMessage.imgUrl` và `unreadCounts`.
+- **Cách chạy:** `npm run test:message-socket-image`; toàn nhóm: `npm run test:messages`.
+- **Giới hạn:** test tạo Socket.IO server/client độc lập và gọi emitter thật; không khởi chạy backend production, không xác thực JWT, không kết nối MongoDB và không thay thế kiểm thử end-to-end qua API. Thứ tự controller chỉ emit sau khi `persistMessageTransaction()` resolve được xác nhận trong mã nguồn; transaction rollback được kiểm tra riêng trong `message-consistency.test.js`.
+
+### 2.6. Security — phân quyền hội thoại
 
 **File:** `security/conversation-authorization.test.js`
 
@@ -63,7 +74,7 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 - **Cách chạy local:** `npm run test:security:local` tự chuẩn bị tài khoản, token và fixture.
 - **Cách chạy mức thấp:** `npm run test:security` khi các biến `SECURITY_TEST_*` đã được chuẩn bị trước.
 
-### 2.6. Security — phân quyền Socket.IO room
+### 2.7. Security — phân quyền Socket.IO room
 
 **File:** `security/socket-room-authorization.test.js`
 
@@ -72,7 +83,7 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 - **Điều kiện:** backend local đang chạy với token và hội thoại thử nghiệm.
 - **Cách chạy:** `npm run test:security:local`; hoặc `npm run test:security` khi đã tự chuẩn bị biến môi trường.
 
-### 2.7. Security — kiểm tra tình bạn khi thêm thành viên nhóm
+### 2.8. Security — kiểm tra tình bạn khi thêm thành viên nhóm
 
 **File:** `security/friendship-authorization.test.js`
 
@@ -82,7 +93,7 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 - **Điều kiện:** không cần server hoặc MongoDB; mock `Friend.findOne`.
 - **Cách chạy riêng:** `npm run test:friendship-authorization`; cũng được gọi trong nhóm Security.
 
-### 2.8. Friendship — race condition FriendRequest/Friend
+### 2.9. Friendship — race condition FriendRequest/Friend
 
 **File:** `friendship/friend-request-race.test.js`
 
@@ -110,6 +121,7 @@ Chạy tại thư mục `backend/`:
 | `npm run test:image-upload-api` | API upload ảnh chat và phân quyền | Express route; mock Conversation/Cloudinary |
 | `npm run test:message-pagination` | Chỉ test phân trang | Không cần server/MongoDB |
 | `npm run test:message-consistency` | Test tính nhất quán tin nhắn | Unit chạy độc lập; MongoDB integration cần URI test riêng |
+| `npm run test:message-socket-image` | Payload `new-message` có ảnh ở Direct/Group | Socket.IO server/client cục bộ; không cần MongoDB |
 | `npm run test:messages` | Toàn bộ nhóm Messages | Integration có thể SKIP nếu thiếu URI |
 | `npm run test:friendship-authorization` | Middleware kiểm tra tình bạn | Không cần server/MongoDB |
 | `npm run test:friendship-race` | Race condition FriendRequest/Friend | Không cần server/MongoDB |

@@ -85,6 +85,7 @@ export const updateConversationAfterCreateMessage = async (
         lastMessage: {
           _id: message._id.toString(),
           content: message.content,
+          imgUrl: message.imgUrl,
           senderId,
           createdAt: message.createdAt,
         },
@@ -112,6 +113,7 @@ export const persistMessageTransaction = async ({
   recipientId,
   senderId,
   content,
+  imgUrl,
 }) => {
   const session = await mongoose.startSession();
 
@@ -222,6 +224,7 @@ export const persistMessageTransaction = async ({
               conversationId: conversation._id,
               senderId,
               content,
+              imgUrl,
             },
           ],
           { session }

@@ -7,6 +7,7 @@ dotenv.config();
 
 import Conversation from "../../src/models/Conversation.js";
 import Message from "../../src/models/Message.js";
+import { validateMessagePayload } from "../../src/controllers/messageController.js";
 import {
   buildConversationCounterUpdate,
   buildNewestMessageFilter,
@@ -123,13 +124,25 @@ const createGroupFixture = async (t, participantCount = 3) => {
   return { conversation, participantIds };
 };
 
-const sendGroupMessage = (conversationId, senderId, content) =>
+const sendGroupMessage = (conversationId, senderId, content, imgUrl) =>
   persistMessageTransaction({
     conversationType: "group",
     conversationId,
     senderId,
     content,
+    imgUrl,
   });
+
+test("message payload accepts trusted Cloudinary image-only and text-plus-image messages", () => {
+  const imageUrl = "https://res.cloudinary.com/demo/image/upload/chat/photo.jpg";
+  assert.deepEqual(validateMessagePayload("", imageUrl), { content: undefined, imgUrl: imageUrl });
+  assert.deepEqual(validateMessagePayload(" Caption ", imageUrl), { content: "Caption", imgUrl: imageUrl });
+  assert.equal(validateMessagePayload("", "").error, "Tin nhắn phải có nội dung hoặc hình ảnh");
+  assert.ok(validateMessagePayload("Caption", "https://example.com/photo.jpg").error);
+  assert.ok(validateMessagePayload("Caption", "https://res.cloudinary.com.evil.test/demo/image/upload/photo.jpg").error);
+  assert.ok(validateMessagePayload("Caption", "http://res.cloudinary.com/demo/image/upload/photo.jpg").error);
+  assert.ok(validateMessagePayload("Caption", "https://user@res.cloudinary.com/demo/image/upload/photo.jpg").error);
+});
 
 test("MongoDB target parser handles Atlas replica-set and SRV URIs", () => {
   const replicaSetTarget = parseMongoTarget(
@@ -269,6 +282,37 @@ databaseTest("direct conversation creation and its first message commit together
     result.message.conversationId.toString(),
     storedConversation._id.toString()
   );
+});
+
+databaseTest("direct image-only and text-plus-image messages persist imgUrl in the message and preview", async (t) => {
+  const senderId = new mongoose.Types.ObjectId();
+  const recipientId = new mongoose.Types.ObjectId();
+  const imgUrl = "https://res.cloudinary.com/demo/image/upload/chat/direct.jpg";
+  const imageOnly = await persistMessageTransaction({ conversationType: "direct", senderId, recipientId, imgUrl });
+  const textAndImage = await persistMessageTransaction({
+    conversationType: "direct", conversationId: imageOnly.conversation._id,
+    senderId, recipientId, content: "Caption", imgUrl,
+  });
+  t.after(async () => {
+    await Message.deleteMany({ conversationId: imageOnly.conversation._id });
+    await Conversation.deleteOne({ _id: imageOnly.conversation._id });
+  });
+  assert.equal(imageOnly.message.imgUrl, imgUrl);
+  assert.equal(textAndImage.message.content, "Caption");
+  assert.equal(textAndImage.message.imgUrl, imgUrl);
+  assert.equal(textAndImage.conversation.lastMessage.imgUrl, imgUrl);
+});
+
+databaseTest("group image-only and text-plus-image messages persist imgUrl in the message and preview", async (t) => {
+  const { conversation, participantIds } = await createGroupFixture(t);
+  const [senderId] = participantIds;
+  const imgUrl = "https://res.cloudinary.com/demo/image/upload/chat/group.jpg";
+  const imageOnly = await sendGroupMessage(conversation._id, senderId, undefined, imgUrl);
+  const textAndImage = await sendGroupMessage(conversation._id, senderId, "Caption", imgUrl);
+  assert.equal(imageOnly.message.imgUrl, imgUrl);
+  assert.equal(textAndImage.message.content, "Caption");
+  assert.equal(textAndImage.message.imgUrl, imgUrl);
+  assert.equal(textAndImage.conversation.lastMessage.imgUrl, imgUrl);
 });
 
 databaseTest("a failed transaction rolls back a message inserted earlier in that transaction", async (t) => {

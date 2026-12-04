@@ -22,7 +22,8 @@ backend/
     │   └── friend-request-race.test.js
     ├── messages/
     │   ├── message-pagination.test.js
-    │   └── message-consistency.test.js
+    │   ├── message-consistency.test.js
+    │   └── message-socket-image.test.js
     └── security/
         ├── conversation-authorization.test.js
         ├── friendship-authorization.test.js
@@ -50,12 +51,13 @@ Không cần cài thêm test framework riêng.
 
 Backend dùng Node.js 18 trở lên. Cài dependency tại thư mục `backend/` nếu máy chưa có `node_modules`.
 
-### 4.1. Unit test không cần server/MongoDB
+### 4.1. Test độc lập không cần backend/MongoDB thật
 
-Các test sau chạy độc lập:
+Các test sau chạy độc lập; riêng `test:message-socket-image` tự khởi tạo Socket.IO server/client cục bộ:
 
 ```powershell
 npm run test:message-pagination
+npm run test:message-socket-image
 npm run test:friendship-authorization
 npm run test:friendship-race
 ```
@@ -111,7 +113,8 @@ Chạy các lệnh tại thư mục `backend/`.
 | `npm run test:image-upload` | Kiểm tra upload middleware, chữ ký file và cấu hình Cloudinary | Không cần server, Cloudinary thật hoặc MongoDB |
 | `npm run test:image-upload-api` | Kiểm tra API upload ảnh chat và phân quyền participant | Express route; mock Conversation/Cloudinary; không cần server/MongoDB thật |
 | `npm run test:message-pagination` | Chỉ test phân trang | Không cần server/MongoDB |
-| `npm run test:message-consistency` | Test tính nhất quán tin nhắn | Unit chạy độc lập; MongoDB integration cần URI test riêng |
+| `npm run test:message-consistency` | Test tính nhất quán tin nhắn văn bản/ảnh Direct và Group, transaction, unread counter và lastMessage preview | Unit chạy độc lập; MongoDB integration cần URI test riêng |
+| `npm run test:message-socket-image` | Kiểm tra `new-message` phát `imgUrl` cho Direct/Group, ảnh đơn và văn bản kèm ảnh | Socket.IO server/client cục bộ trong test; không cần MongoDB hoặc backend đang chạy |
 | `npm run test:messages` | Toàn bộ nhóm Messages | Integration có thể SKIP nếu thiếu URI |
 | `npm run test:friendship-authorization` | Middleware kiểm tra tình bạn | Không cần server/MongoDB |
 | `npm run test:friendship-race` | Race condition FriendRequest/Friend | Không cần server/MongoDB |
