@@ -14,6 +14,10 @@ import swaggerUi from "swagger-ui-express";
 import fs from "fs";
 import { app, server } from "./socket/index.js";
 import { v2 as cloudinary } from "cloudinary";
+import {
+  ensureImageUploadCleanupIndexes,
+  startImageCleanupWorker,
+} from "./services/imageCleanupService.js";
 
 dotenv.config();
 
@@ -64,7 +68,9 @@ app.use("/api/messages", messageRoute);
 app.use("/api/conversations", conversationRoute);
 app.use("/api/images", imageRoute);
 
-connectDB().then(() => {
+connectDB().then(async () => {
+  await ensureImageUploadCleanupIndexes();
+  startImageCleanupWorker();
   server.listen(PORT, () => {
     console.log(`server bắt đầu trên cổng ${PORT}`);
   });

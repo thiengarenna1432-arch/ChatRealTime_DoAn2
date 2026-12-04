@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { v2 as cloudinary } from "cloudinary";
+import { imageService } from "../src/services/imageService.js";
+import ImageUpload from "../src/models/ImageUpload.js";
 import {
   CHAT_IMAGE_MIME_TYPES,
   detectImageMimeType,
@@ -116,4 +118,77 @@ test("avatar upload retains its existing Cloudinary folder and transformation", 
   await uploadImageFromBuffer(Buffer.from("avatar bytes"));
   assert.equal(options.folder, "moji_chat/avatars");
   assert.deepEqual(options.transformation, [{ width: 200, height: 200, crop: "fill" }]);
+});
+
+test("deletes a chat image by its server-verified Cloudinary public ID", async (t) => {
+  let deletedPublicId;
+  let options;
+  t.mock.method(cloudinary.uploader, "destroy", async (publicId, value) => {
+    deletedPublicId = publicId;
+    options = value;
+    return { result: "ok" };
+  });
+
+  await imageService.deleteUploadedImage({
+    publicId: "moji_chat/messages/chat-image",
+  });
+
+  assert.equal(deletedPublicId, "moji_chat/messages/chat-image");
+  assert.deepEqual(options, { resource_type: "image" });
+});
+
+test("removes the pending upload record only after Cloudinary cleanup succeeds", async (t) => {
+  let deletedRecordFilter;
+  t.mock.method(cloudinary.uploader, "destroy", async () => ({ result: "ok" }));
+  t.mock.method(ImageUpload, "deleteOne", async (filter) => {
+    deletedRecordFilter = filter;
+    return { deletedCount: 1 };
+  });
+
+  await imageService.deleteUploadedImage({
+    _id: "upload-record-id",
+    status: "processing",
+    publicId: "moji_chat/messages/chat-image",
+  });
+
+  assert.deepEqual(deletedRecordFilter, {
+    _id: "upload-record-id",
+    status: "processing",
+  });
+});
+
+test("keeps the upload record and schedules retry when Cloudinary cleanup fails", async (t) => {
+  t.mock.method(cloudinary.uploader, "destroy", async () => {
+    throw new Error("Cloudinary unavailable");
+  });
+  const removeRecord = t.mock.method(ImageUpload, "deleteOne", async () => {
+    assert.fail("record must remain available for follow-up cleanup");
+  });
+  let retryUpdate;
+  t.mock.method(ImageUpload, "updateOne", async (...args) => {
+    retryUpdate = args;
+    return { modifiedCount: 1 };
+  });
+
+  await assert.rejects(
+    imageService.deleteUploadedImage({
+      _id: "upload-record-id",
+      publicId: "moji_chat/messages/chat-image",
+    }),
+    /Cloudinary unavailable/
+  );
+  assert.equal(removeRecord.mock.callCount(), 0);
+  assert.deepEqual(retryUpdate[0], {
+    _id: "upload-record-id",
+    status: "processing",
+  });
+  assert.equal(retryUpdate[1].$set.status, "cleanup_pending");
+  assert.ok(retryUpdate[1].$set.cleanupNextAttemptAt instanceof Date);
+  assert.equal(retryUpdate[1].$inc.cleanupAttempts, 1);
+});
+
+test("refuses to delete a public ID outside the chat image folder", async () => {
+  await assert.doesNotReject(() => imageService.deleteUploadedImage({
+    publicId: "moji_chat/avatars/avatar",
+  }));
 });

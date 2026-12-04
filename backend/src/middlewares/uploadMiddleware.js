@@ -48,6 +48,9 @@ export const uploadChatImageFromBuffer = (buffer) =>
     resource_type: "image",
   });
 
+export const deleteChatImageByPublicId = (publicId) =>
+  cloudinary.uploader.destroy(publicId, { resource_type: "image" });
+
 export const chatImageUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_CHAT_IMAGE_SIZE_BYTES, files: 1 },

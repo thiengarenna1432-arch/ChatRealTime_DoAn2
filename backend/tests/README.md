@@ -20,10 +20,15 @@ backend/
     ├── TEST_CATALOG.md
     ├── friendship/
     │   └── friend-request-race.test.js
+    ├── images/
+    │   ├── image-cleanup-worker.test.js
+    │   ├── image-upload-api.test.js
+    │   └── image-upload-proof.test.js
     ├── messages/
     │   ├── message-pagination.test.js
     │   ├── message-consistency.test.js
-    │   └── message-socket-image.test.js
+    │   ├── message-socket-image.test.js
+    │   └── message-image-cleanup.test.js
     └── security/
         ├── conversation-authorization.test.js
         ├── friendship-authorization.test.js
@@ -110,12 +115,14 @@ Chạy các lệnh tại thư mục `backend/`.
 
 | Lệnh | Phạm vi | Điều kiện |
 |---|---|---|
-| `npm run test:image-upload` | Kiểm tra upload middleware, chữ ký file và cấu hình Cloudinary | Không cần server, Cloudinary thật hoặc MongoDB |
-| `npm run test:image-upload-api` | Kiểm tra API upload ảnh chat và phân quyền participant | Express route; mock Conversation/Cloudinary; không cần server/MongoDB thật |
+| `npm run test:image-upload` | Kiểm tra upload middleware, chữ ký file, thao tác xóa Cloudinary và proof ảnh | Không cần server, Cloudinary thật hoặc MongoDB |
+| `npm run test:image-cleanup-worker` | Kiểm tra worker dọn ảnh quá hạn, retry và lease phục hồi | Mock MongoDB/Cloudinary; không cần server hoặc database thật |
+| `npm run test:image-upload-api` | Kiểm tra API upload ảnh chat, phân quyền participant và response proof | Express route; mock Conversation/Cloudinary; không cần server/MongoDB thật |
 | `npm run test:message-pagination` | Chỉ test phân trang | Không cần server/MongoDB |
 | `npm run test:message-consistency` | Test tính nhất quán tin nhắn văn bản/ảnh Direct và Group, transaction, unread counter và lastMessage preview | Unit chạy độc lập; MongoDB integration cần URI test riêng |
 | `npm run test:message-socket-image` | Kiểm tra `new-message` phát `imgUrl` cho Direct/Group, ảnh đơn và văn bản kèm ảnh | Socket.IO server/client cục bộ trong test; không cần MongoDB hoặc backend đang chạy |
-| `npm run test:messages` | Toàn bộ nhóm Messages | Integration có thể SKIP nếu thiếu URI |
+| `npm run test:message-image-cleanup` | Kiểm tra cleanup ảnh khi lưu tin nhắn lỗi và không xóa ảnh khi lưu thành công | Mock persistence/Cloudinary; không cần MongoDB |
+| `npm run test:messages` | Toàn bộ nhóm Messages, gồm cleanup ảnh | Integration có thể SKIP nếu thiếu URI |
 | `npm run test:friendship-authorization` | Middleware kiểm tra tình bạn | Không cần server/MongoDB |
 | `npm run test:friendship-race` | Race condition FriendRequest/Friend | Không cần server/MongoDB |
 | `npm run test:security:local` | Tự chuẩn bị fixture/token rồi chạy Security | Backend local và database test; cần nhập mật khẩu |

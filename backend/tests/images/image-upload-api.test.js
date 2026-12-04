@@ -49,6 +49,7 @@ const mockMembership = (t, result = { _id: conversationId }) =>
 const mockUpload = (t, implementation = async () => ({
   imgUrl: "https://res.cloudinary.com/demo/image/upload/chat.png",
   publicId: "moji_chat/messages/chat",
+  imageUploadToken: "signed-test-proof",
 })) => t.mock.method(imageService, "uploadConversationImage", implementation);
 
 test("participant can upload a direct/group conversation image and receives imgUrl", async (t) => {
@@ -56,7 +57,10 @@ test("participant can upload a direct/group conversation image and receives imgU
   mockMembership(t);
   mockUpload(t, async (buffer) => {
     uploadedBuffer = buffer;
-    return { imgUrl: "https://res.cloudinary.com/demo/image/upload/chat.png" };
+    return {
+      imgUrl: "https://res.cloudinary.com/demo/image/upload/chat.png",
+      imageUploadToken: "signed-test-proof",
+    };
   });
   const baseUrl = await startApi(t);
 
@@ -65,6 +69,7 @@ test("participant can upload a direct/group conversation image and receives imgU
 
   assert.equal(response.status, 201);
   assert.equal(body.imgUrl, "https://res.cloudinary.com/demo/image/upload/chat.png");
+  assert.equal(body.imageUploadToken, "signed-test-proof");
   assert.deepEqual(uploadedBuffer, png);
 });
 

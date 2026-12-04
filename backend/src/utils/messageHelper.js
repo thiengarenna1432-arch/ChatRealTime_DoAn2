@@ -277,6 +277,8 @@ export const markConversationAsSeenIfUnchanged = (
   );
 };
 
+export const messagePersistence = { persist: persistMessageTransaction };
+
 export const emitNewMessage = (io, conversation, message) => {
   const unreadCounts =
     conversation.unreadCounts instanceof Map

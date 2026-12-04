@@ -20,7 +20,7 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 
 - **Loại:** Unit/regression test.
 - **Mục đích:** bảo vệ danh sách MIME được phép, nhận diện chữ ký JPEG/PNG/WebP/GIF, từ chối file không phải ảnh hoặc MIME khai báo không khớp nội dung.
-- **Kiểm tra thêm:** chuẩn hóa lỗi Multer; ảnh chat dùng thư mục Cloudinary riêng và không áp dụng crop avatar; luồng upload avatar giữ nguyên thư mục và transformation hiện tại.
+- **Kiểm tra thêm:** chuẩn hóa lỗi Multer; ảnh chat dùng thư mục Cloudinary riêng và không áp dụng crop avatar; xóa ảnh theo public ID chỉ trong thư mục ảnh chat; luồng upload avatar giữ nguyên thư mục và transformation hiện tại.
 - **Cách chạy:** `npm run test:image-upload`.
 - **Giới hạn:** test chữ ký file không thay thế kiểm thử upload end-to-end với Cloudinary thật. API và kiểm tra quyền upload được kiểm tra riêng trong `images/image-upload-api.test.js`.
 
@@ -111,18 +111,48 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 - **Giới hạn:** barrier và mock mô phỏng tranh chấp ở tầng Controller; test schema kiểm tra khai báo index, nhưng không chứng minh MongoDB mục tiêu đã có index. Cần chạy migration và xác minh index trên database triển khai.
 - **Khi nên chạy:** khi sửa FriendRequest model, friendController, xử lý duplicate key hoặc luồng chấp nhận lời mời.
 
+### 2.10. Images — proof upload và vòng đời ảnh chat
+
+**File:** `images/image-upload-proof.test.js`
+
+- **Loại:** Unit/regression test.
+- **Mục đích:** bảo vệ token ngẫu nhiên do server cấp, chỉ lưu SHA-256 hash trong MongoDB, gắn ảnh với URL, người upload và conversation; token hết hạn sau 15 phút.
+- **Hành vi:** token chỉ được claim một lần bằng cập nhật nguyên tử `pending → processing`; token thiếu/ngắn hoặc đã dùng/hết hạn không thể claim lại.
+- **Cách chạy:** `npm run test:image-upload`.
+- **Giới hạn:** mock thao tác MongoDB; không cần Cloudinary thật hoặc MongoDB đang chạy. Thời hạn 15 phút chỉ áp dụng cho ảnh chưa gửi; worker dọn ảnh Cloudinary và không dùng TTL index để xóa proof.
+
+### 2.11. Messages — cleanup ảnh khi gửi tin nhắn thất bại
+
+**File:** `messages/message-image-cleanup.test.js`
+
+- **Loại:** Unit/regression test.
+- **Mục đích:** tránh ảnh Cloudinary mồ côi khi transaction lưu tin nhắn thất bại.
+- **Hành vi:** Direct/Group dọn ảnh đã được server xác thực khi persistence lỗi; không dọn ảnh khi persistence thành công; cleanup lỗi không che mất lỗi persistence; proof không hợp lệ bị từ chối trước khi lưu và không được dùng để xóa ảnh.
+- **Cách chạy:** `npm run test:messages`.
+- **Giới hạn:** persistence và Cloudinary được mock; không thay thế kiểm thử MongoDB/Cloudinary thật.
+
+### 2.12. Images — worker cleanup ảnh upload chưa gửi
+
+**File:** `images/image-cleanup-worker.test.js`
+
+- **Loại:** Unit/regression test.
+- **Mục đích:** bảo vệ vòng đời cleanup ảnh chưa gửi thành công, tránh ảnh Cloudinary mồ côi và tránh xóa nhầm ảnh đã gửi.
+- **Hành vi:** không có TTL index tự xóa proof; worker chỉ claim `pending` đã hết hạn, `cleanup_pending` đến hạn retry hoặc `cleanup_processing` hết lease; xóa Cloudinary trước rồi mới xóa MongoDB; lỗi được retry theo exponential backoff; `processing` và `consumed` không bị worker claim.
+- **Cách chạy:** `npm run test:image-cleanup-worker`.
+- **Giới hạn:** Cloudinary và MongoDB được mock; test không thay thế kiểm thử triển khai nhiều backend instance với database thật.
+
 ## 3. Lệnh chạy và lựa chọn test
 
 Chạy tại thư mục `backend/`:
 
 | Lệnh | Phạm vi | Điều kiện |
 |---|---|---|
-| `npm run test:image-upload` | Unit test upload middleware | Không cần server/Cloudinary thật/MongoDB |
+| `npm run test:image-upload` | Upload middleware, xóa Cloudinary và proof ảnh chat | Không cần server/Cloudinary thật/MongoDB |
 | `npm run test:image-upload-api` | API upload ảnh chat và phân quyền | Express route; mock Conversation/Cloudinary |
 | `npm run test:message-pagination` | Chỉ test phân trang | Không cần server/MongoDB |
 | `npm run test:message-consistency` | Test tính nhất quán tin nhắn | Unit chạy độc lập; MongoDB integration cần URI test riêng |
 | `npm run test:message-socket-image` | Payload `new-message` có ảnh ở Direct/Group | Socket.IO server/client cục bộ; không cần MongoDB |
-| `npm run test:messages` | Toàn bộ nhóm Messages | Integration có thể SKIP nếu thiếu URI |
+| `npm run test:messages` | Toàn bộ nhóm Messages, gồm cleanup ảnh | Integration có thể SKIP nếu thiếu URI |
 | `npm run test:friendship-authorization` | Middleware kiểm tra tình bạn | Không cần server/MongoDB |
 | `npm run test:friendship-race` | Race condition FriendRequest/Friend | Không cần server/MongoDB |
 | `npm run test:security:local` | Tự chuẩn bị fixture/token rồi chạy Security | Backend local và database test; cần nhập mật khẩu |
