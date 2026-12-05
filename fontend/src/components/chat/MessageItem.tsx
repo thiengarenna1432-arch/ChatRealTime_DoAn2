@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Button } from "../ui/button";
-import { X } from "lucide-react";
+import { RefreshCw, X } from "lucide-react";
 
 interface MessageItemProps {
   message: Message;
@@ -28,6 +28,8 @@ const MessageItem = ({
   lastMessageStatus,
 }: MessageItemProps) => {
   const [isImageOpen, setIsImageOpen] = useState(false);
+  const [isImageUnavailable, setIsImageUnavailable] = useState(false);
+  const [imageRetryKey, setImageRetryKey] = useState(0);
   const prev = index + 1 < messages.length ? messages[index + 1] : undefined;
 
   const isShowTime =
@@ -85,21 +87,51 @@ const MessageItem = ({
           >
             {message.imgUrl && (
               <>
-                <button
-                  type="button"
-                  onClick={() => setIsImageOpen(true)}
-                  className="block max-w-full cursor-zoom-in rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  aria-label="Mở ảnh kích thước lớn"
-                >
-                  <img
-                    src={message.imgUrl}
-                    alt="Ảnh được gửi trong cuộc trò chuyện"
-                    loading="lazy"
-                    className="block max-h-[min(18rem,45vw)] max-w-full w-auto rounded-md object-contain"
-                  />
-                </button>
+                {isImageUnavailable ? (
+                  <div
+                    role="status"
+                    className="flex min-h-20 min-w-48 flex-col items-center justify-center gap-2 rounded-md bg-muted/60 px-4 py-3 text-center text-xs text-muted-foreground"
+                  >
+                    <span>Không thể tải ảnh này.</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setIsImageUnavailable(false);
+                        setImageRetryKey((key) => key + 1);
+                      }}
+                      className="h-7 gap-1.5 px-2"
+                    >
+                      <RefreshCw className="size-3" />
+                      Thử tải lại
+                    </Button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setIsImageOpen(true)}
+                    className="block max-w-full cursor-zoom-in rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label="Mở ảnh kích thước lớn"
+                  >
+                    <img
+                      key={imageRetryKey}
+                      src={message.imgUrl}
+                      alt="Ảnh được gửi trong cuộc trò chuyện"
+                      loading="lazy"
+                      onError={() => {
+                        console.warn("Không thể tải ảnh trong tin nhắn", {
+                          messageId: message._id,
+                        });
+                        setIsImageUnavailable(true);
+                        setIsImageOpen(false);
+                      }}
+                      className="block max-h-[min(18rem,45vw)] max-w-full w-auto rounded-md object-contain"
+                    />
+                  </button>
+                )}
 
-                <Dialog open={isImageOpen} onOpenChange={setIsImageOpen}>
+                <Dialog open={isImageOpen && !isImageUnavailable} onOpenChange={setIsImageOpen}>
                   <DialogContent
                     showCloseButton={false}
                     className="flex h-[100dvh] w-screen max-w-none items-center justify-center rounded-none border-0 bg-black/95 p-3 shadow-none sm:h-[95dvh] sm:w-[95vw] sm:max-w-[95vw] sm:rounded-lg sm:p-6"
@@ -120,6 +152,10 @@ const MessageItem = ({
                     <img
                       src={message.imgUrl}
                       alt="Ảnh phóng to trong cuộc trò chuyện"
+                      onError={() => {
+                        setIsImageUnavailable(true);
+                        setIsImageOpen(false);
+                      }}
                       className="max-h-[85dvh] max-w-[95vw] object-contain"
                     />
                   </DialogContent>
