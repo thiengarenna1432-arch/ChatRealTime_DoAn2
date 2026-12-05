@@ -19,6 +19,7 @@
     "test:image-upload": "node --test tests/image-upload.test.js tests/images/image-upload-proof.test.js",
     "test:image-upload-api": "node --test tests/images/image-upload-api.test.js",
     "test:image-cleanup-worker": "node --test tests/images/image-cleanup-worker.test.js",
+    "test:production-readiness": "node --test tests/production-readiness.test.js",
     "migrate:friend-request-pair-key": "node scripts/migrate-friend-request-pair-key.js"
   },
   "keywords": [],

@@ -1,5 +1,6 @@
+import "dotenv/config";
 import express from "express";
-import dotenv from "dotenv";
+import mongoose from "mongoose";
 import { connectDB } from "./libs/db.js";
 import authRoute from "./routes/authRoute.js";
 import userRoute from "./routes/userRoute.js";
@@ -19,7 +20,8 @@ import {
   startImageCleanupWorker,
 } from "./services/imageCleanupService.js";
 
-dotenv.config();
+import { createCorsOriginCallback } from "./config/cors.js";
+import { getHealthResponse } from "./utils/healthCheck.js";
 
 // const app = express();
 const PORT = process.env.PORT || 5001;
@@ -27,23 +29,17 @@ const PORT = process.env.PORT || 5001;
 // middlewares
 app.use(express.json());
 app.use(cookieParser());
-const allowedOrigins = [
-  process.env.CLIENT_URL,
-  "http://localhost:5173",
-  "http://127.0.0.1:5173",
-].filter(Boolean);
-
 app.use(
   cors({
-    origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      return callback(new Error("Không được phép truy cập CORS"));
-    },
+    origin: createCorsOriginCallback(),
     credentials: true,
   })
 );
+
+app.get("/healthz", (_req, res) => {
+  const health = getHealthResponse(mongoose.connection.readyState === 1);
+  return res.status(health.statusCode).json(health.body);
+});
 
 // CLOUDINARY Configuration
 cloudinary.config({
@@ -68,10 +64,21 @@ app.use("/api/messages", messageRoute);
 app.use("/api/conversations", conversationRoute);
 app.use("/api/images", imageRoute);
 
-connectDB().then(async () => {
+const startServer = async () => {
+  if (!process.env.ACCESS_TOKEN_SECRET) {
+    throw new Error("Thiếu ACCESS_TOKEN_SECRET trong biến môi trường.");
+  }
+
+  await connectDB();
   await ensureImageUploadCleanupIndexes();
   startImageCleanupWorker();
+
   server.listen(PORT, () => {
     console.log(`server bắt đầu trên cổng ${PORT}`);
   });
+};
+
+startServer().catch((error) => {
+  console.error("Không thể khởi động backend:", error);
+  process.exit(1);
 });

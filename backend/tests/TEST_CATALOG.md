@@ -14,7 +14,17 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 
 ## 2. Danh mục hiện tại
 
-### 2.1. Images — kiểm tra upload ảnh chat
+### 2.1. Production — health check và CORS
+
+**File:** `production-readiness.test.js`
+
+- **Loại:** Unit/regression test.
+- **Mục đích:** bảo vệ trạng thái readiness của `/healthz` và allowlist CORS dùng chung cho HTTP/Express và Socket.IO.
+- **Hành vi:** chỉ báo healthy khi MongoDB đã kết nối; cho phép origin frontend cấu hình và hai origin local; từ chối origin không khớp chính xác.
+- **Cách chạy:** `npm run test:production-readiness`.
+- **Giới hạn:** kiểm tra logic cấu hình độc lập; không mở server thật, không kết nối MongoDB và không thay thế smoke test sau deploy.
+
+### 2.2. Images — kiểm tra upload ảnh chat
 
 **File:** `image-upload.test.js`
 

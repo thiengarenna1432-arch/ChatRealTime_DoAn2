@@ -5,25 +5,15 @@ import mongoose from "mongoose";
 import Conversation from "../models/Conversation.js";
 import { socketAuthMiddleware } from "../middlewares/socketMiddleware.js";
 import { getUserConversationsForSocketIO } from "../controllers/conversationController.js";
+import { createCorsOriginCallback } from "../config/cors.js";
 
 const app = express();
 
 const server = http.createServer(app);
 
-const allowedOrigins = [
-  process.env.CLIENT_URL,
-  "http://localhost:5173",
-  "http://127.0.0.1:5173",
-].filter(Boolean);
-
 const io = new Server(server, {
   cors: {
-    origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      return callback(new Error("Không được phép truy cập CORS"));
-    },
+    origin: createCorsOriginCallback(),
     credentials: true,
   },
 });
