@@ -55,12 +55,14 @@ export interface ChatState {
   sendDirectMessage: (
     recipientId: string,
     content: string,
-    imgUrl?: string
+    imgUrl?: string,
+    imageUploadToken?: string
   ) => Promise<void>;
   sendGroupMessage: (
     conversationId: string,
     content: string,
-    imgUrl?: string
+    imgUrl?: string,
+    imageUploadToken?: string
   ) => Promise<void>;
   // add message
   addMessage: (message: Message) => Promise<void>;

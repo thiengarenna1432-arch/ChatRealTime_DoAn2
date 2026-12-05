@@ -6,9 +6,28 @@ interface FetchMessageProps {
   cursor?: string;
 }
 
+export interface ChatImageUploadResult {
+  imgUrl: string;
+  imageUploadToken: string;
+}
+
 const pageLimit = 50;
 
 export const chatService = {
+  async uploadChatImage(
+    conversationId: string,
+    file: File
+  ): Promise<ChatImageUploadResult> {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const res = await api.post(`/images/chat/${conversationId}`, formData);
+    return {
+      imgUrl: res.data.imgUrl,
+      imageUploadToken: res.data.imageUploadToken,
+    };
+  },
+
   async fetchConversations(): Promise<ConversationResponse> {
     const res = await api.get("/conversations");
     return res.data;
@@ -26,13 +45,15 @@ export const chatService = {
     recipientId: string,
     content: string = "",
     imgUrl?: string,
-    conversationId?: string
+    conversationId?: string,
+    imageUploadToken?: string
   ) {
     const res = await api.post("/messages/direct", {
       recipientId,
       content,
       imgUrl,
       conversationId,
+      imageUploadToken,
     });
 
     return res.data.message;
@@ -41,12 +62,14 @@ export const chatService = {
   async sendGroupMessage(
     conversationId: string,
     content: string = "",
-    imgUrl?: string
+    imgUrl?: string,
+    imageUploadToken?: string
   ) {
     const res = await api.post("/messages/group", {
       conversationId,
       content,
       imgUrl,
+      imageUploadToken,
     });
     return res.data.message;
   },

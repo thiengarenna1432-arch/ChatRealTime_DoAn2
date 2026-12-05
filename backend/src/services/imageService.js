@@ -8,6 +8,7 @@ import ImageUpload from "../models/ImageUpload.js";
 const IMAGE_PROOF_TTL_MS = 15 * 60 * 1000;
 const IMAGE_FOLDER_PREFIX = "moji_chat/messages/";
 const CLEANUP_RETRY_BASE_MS = 30 * 1000;
+const PROCESSING_LEASE_MS = 24 * 60 * 60 * 1000;
 
 const hashToken = (token) =>
   createHash("sha256").update(token).digest("hex");
@@ -60,6 +61,7 @@ const claimImageUploadProof = async (token, { imgUrl, userId, conversationId }) 
     return null;
   }
 
+  const now = new Date();
   return ImageUpload.findOneAndUpdate(
     {
       tokenHash: hashToken(token),
@@ -67,10 +69,13 @@ const claimImageUploadProof = async (token, { imgUrl, userId, conversationId }) 
       userId,
       conversationId,
       status: "pending",
-      expiresAt: { $gt: new Date() },
+      expiresAt: { $gt: now },
     },
-    { $set: { status: "processing" } },
-    { new: true }
+    { $set: {
+      status: "processing",
+      processingLeaseUntil: new Date(now.getTime() + PROCESSING_LEASE_MS),
+    } },
+    { returnDocument: "after" }
   );
 };
 
@@ -78,7 +83,7 @@ const markImageUploadConsumed = async (claims) => {
   if (!claims?._id) return;
   await ImageUpload.updateOne(
     { _id: claims._id, status: "processing" },
-    { $set: { status: "consumed" } }
+    { $set: { status: "consumed", processingLeaseUntil: null } }
   );
 };
 

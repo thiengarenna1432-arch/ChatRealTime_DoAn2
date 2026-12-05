@@ -137,7 +137,7 @@ Hướng dẫn chuẩn bị môi trường và sử dụng lệnh nằm trong `R
 
 - **Loại:** Unit/regression test.
 - **Mục đích:** bảo vệ vòng đời cleanup ảnh chưa gửi thành công, tránh ảnh Cloudinary mồ côi và tránh xóa nhầm ảnh đã gửi.
-- **Hành vi:** không có TTL index tự xóa proof; worker chỉ claim `pending` đã hết hạn, `cleanup_pending` đến hạn retry hoặc `cleanup_processing` hết lease; xóa Cloudinary trước rồi mới xóa MongoDB; lỗi được retry theo exponential backoff; `processing` và `consumed` không bị worker claim.
+- **Hành vi:** không có TTL index tự xóa proof; worker claim `pending` đã hết hạn, `cleanup_pending` đến hạn retry hoặc `cleanup_processing` hết lease; xóa Cloudinary trước rồi mới xóa MongoDB; lỗi được retry theo exponential backoff. Ảnh `consumed` không bao giờ bị cleanup. Trạng thái `processing` có lease dài; khi lease hết, worker đối soát `Message` theo conversation/người gửi/URL: nếu tin nhắn đã tồn tại thì chuyển về `consumed`, nếu chưa tồn tại mới đưa vào hàng đợi cleanup. Việc chuyển `processing → consumed` được commit cùng transaction tạo Message.
 - **Cách chạy:** `npm run test:image-cleanup-worker`.
 - **Giới hạn:** Cloudinary và MongoDB được mock; test không thay thế kiểm thử triển khai nhiều backend instance với database thật.
 

@@ -116,7 +116,7 @@ Chạy các lệnh tại thư mục `backend/`.
 | Lệnh | Phạm vi | Điều kiện |
 |---|---|---|
 | `npm run test:image-upload` | Kiểm tra upload middleware, chữ ký file, thao tác xóa Cloudinary và proof ảnh | Không cần server, Cloudinary thật hoặc MongoDB |
-| `npm run test:image-cleanup-worker` | Kiểm tra worker dọn ảnh quá hạn, retry và lease phục hồi | Mock MongoDB/Cloudinary; không cần server hoặc database thật |
+| `npm run test:image-cleanup-worker` | Kiểm tra worker dọn ảnh chưa gửi, retry, lease và đối soát ảnh gửi dở | Mock MongoDB/Cloudinary; không cần server hoặc database thật |
 | `npm run test:image-upload-api` | Kiểm tra API upload ảnh chat, phân quyền participant và response proof | Express route; mock Conversation/Cloudinary; không cần server/MongoDB thật |
 | `npm run test:message-pagination` | Chỉ test phân trang | Không cần server/MongoDB |
 | `npm run test:message-consistency` | Test tính nhất quán tin nhắn văn bản/ảnh Direct và Group, transaction, unread counter và lastMessage preview | Unit chạy độc lập; MongoDB integration cần URI test riêng |

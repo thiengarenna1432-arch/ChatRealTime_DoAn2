@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Conversation from "../models/Conversation.js";
 import Message from "../models/Message.js";
+import ImageUpload from "../models/ImageUpload.js";
 
 export class MessagePersistenceError extends Error {
   constructor(statusCode, message) {
@@ -114,6 +115,7 @@ export const persistMessageTransaction = async ({
   senderId,
   content,
   imgUrl,
+  imageUploadId,
 }) => {
   const session = await mongoose.startSession();
 
@@ -230,6 +232,21 @@ export const persistMessageTransaction = async ({
           { session }
         );
 
+        // Commit image consumption atomically with the message transaction.
+        if (imageUploadId) {
+          const imageUpdate = await ImageUpload.updateOne(
+            { _id: imageUploadId, status: "processing" },
+            { $set: { status: "consumed", processingLeaseUntil: null } },
+            { session }
+          );
+          if (imageUpdate.matchedCount === 0) {
+            throw new MessagePersistenceError(
+              409,
+              "Ảnh upload không còn ở trạng thái hợp lệ để gửi"
+            );
+          }
+        }
+
         const updatedConversation =
           await updateConversationAfterCreateMessage(
             conversation,
@@ -273,7 +290,7 @@ export const markConversationAsSeenIfUnchanged = (
       $set: { [`unreadCounts.${userId}`]: 0 },
       $inc: { __v: 1 },
     },
-    { new: true }
+    { returnDocument: "after" }
   );
 };
 

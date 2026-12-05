@@ -1,5 +1,6 @@
 import { deleteChatImageByPublicId } from "../middlewares/uploadMiddleware.js";
 import ImageUpload from "../models/ImageUpload.js";
+import Message from "../models/Message.js";
 
 const IMAGE_FOLDER_PREFIX = "moji_chat/messages/";
 const DEFAULT_INTERVAL_MS = 60 * 1000;
@@ -44,8 +45,60 @@ const claimNextCleanup = (now) => ImageUpload.findOneAndUpdate(
       cleanupLeaseUntil: new Date(now.getTime() + CLEANUP_LEASE_MS),
     },
   },
-  { new: true, sort: { expiresAt: 1, createdAt: 1 } }
+  { returnDocument: "after", sort: { expiresAt: 1, createdAt: 1 } }
 );
+
+// Recover a send that was interrupted after claiming its proof. The long
+// processing lease avoids racing an ordinary message transaction. Before any
+// deletion, check whether the message transaction committed.
+const claimExpiredProcessing = (now) => ImageUpload.findOneAndUpdate(
+  {
+    $or: [
+      { status: "processing", processingLeaseUntil: { $lte: now } },
+      { status: "reconcile_processing", cleanupLeaseUntil: { $lte: now } },
+    ],
+  },
+  {
+    $set: {
+      status: "reconcile_processing",
+      cleanupLeaseUntil: new Date(now.getTime() + CLEANUP_LEASE_MS),
+    },
+  },
+  { returnDocument: "after", sort: { processingLeaseUntil: 1, createdAt: 1 } }
+);
+
+const reconcileClaimedProcessing = async (upload, now) => {
+  const persistedMessage = await Message.exists({
+    conversationId: upload.conversationId,
+    senderId: upload.userId,
+    imgUrl: upload.imgUrl,
+  });
+
+  if (persistedMessage) {
+    await ImageUpload.updateOne(
+      { _id: upload._id, status: "reconcile_processing" },
+      {
+        $set: {
+          status: "consumed",
+          processingLeaseUntil: null,
+          cleanupLeaseUntil: null,
+        },
+      }
+    );
+    return;
+  }
+
+  await ImageUpload.updateOne(
+    { _id: upload._id, status: "reconcile_processing" },
+    {
+      $set: {
+        status: "cleanup_pending",
+        cleanupNextAttemptAt: now,
+        cleanupLeaseUntil: null,
+      },
+    }
+  );
+};
 
 const cleanupClaimedUpload = async (upload) => {
   if (!upload?.publicId?.startsWith(IMAGE_FOLDER_PREFIX)) {
@@ -53,8 +106,8 @@ const cleanupClaimedUpload = async (upload) => {
   }
 
   const result = await deleteChatImageByPublicId(upload.publicId);
-  if (result?.result && !["ok", "not found"].includes(result.result)) {
-    throw new Error(`Cloudinary cleanup chưa hoàn tất: ${result.result}`);
+  if (!["ok", "not found"].includes(result?.result)) {
+    throw new Error(`Cloudinary cleanup chưa xác nhận hoàn tất: ${result?.result ?? "không có kết quả"}`);
   }
 
   // Delete the proof only after Cloudinary confirms deletion (or that the
@@ -88,10 +141,37 @@ export const runImageCleanupBatch = async ({
   let claimed = 0;
   let cleaned = 0;
   let failed = 0;
+  let reconciled = 0;
 
   for (let index = 0; index < batchSize; index += 1) {
     const upload = await claimNextCleanup(now);
-    if (!upload) break;
+    if (!upload) {
+      const processingUpload = await claimExpiredProcessing(now);
+      if (!processingUpload) break;
+
+      try {
+        await reconcileClaimedProcessing(processingUpload, now);
+        reconciled += 1;
+      } catch (error) {
+        failed += 1;
+        try {
+          // Keep the reconciliation claim recoverable after a worker crash.
+          await ImageUpload.updateOne(
+            { _id: processingUpload._id, status: "reconcile_processing" },
+            {
+              $set: {
+                cleanupLeaseUntil: new Date(now.getTime() + CLEANUP_LEASE_MS),
+                cleanupLastError: String(error?.message || error).slice(0, 500),
+              },
+            }
+          );
+        } catch (recordError) {
+          console.error("Không thể lưu lease đối soát ảnh", recordError);
+        }
+        console.error("Không thể đối soát trạng thái ảnh đang gửi", error);
+      }
+      continue;
+    }
     claimed += 1;
 
     try {
@@ -109,7 +189,7 @@ export const runImageCleanupBatch = async ({
     }
   }
 
-  return { claimed, cleaned, failed };
+  return { claimed, cleaned, failed, reconciled };
 };
 
 export const startImageCleanupWorker = ({

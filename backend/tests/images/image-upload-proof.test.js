@@ -37,8 +37,9 @@ test("image upload token is stored as a hash and atomically claimed once", async
   assert.equal(filter.conversationId, conversationId);
   assert.equal(filter.status, "pending");
   assert.ok(filter.expiresAt.$gt instanceof Date);
-  assert.deepEqual(update, { $set: { status: "processing" } });
-  assert.deepEqual(options, { new: true });
+  assert.equal(update.$set.status, "processing");
+  assert.ok(update.$set.processingLeaseUntil instanceof Date);
+  assert.deepEqual(options, { returnDocument: "after" });
 });
 
 test("invalid or missing upload tokens are rejected without querying MongoDB", async (t) => {

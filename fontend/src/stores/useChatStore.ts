@@ -239,14 +239,15 @@ export const useChatStore = create<ChatState>()(
           ),
         }));
       },
-      sendDirectMessage: async (recipientId, content, imgUrl) => {
+      sendDirectMessage: async (recipientId, content, imgUrl, imageUploadToken) => {
         try {
           const { activeConversationId } = get();
           const message = await chatService.sendDirectMessage(
             recipientId,
             content,
             imgUrl,
-            activeConversationId || undefined
+            activeConversationId || undefined,
+            imageUploadToken
           );
 
           if (message) {
@@ -262,14 +263,16 @@ export const useChatStore = create<ChatState>()(
           }));
         } catch (error) {
           console.error("Lỗi xảy ra khi gửi direct message", error);
+          throw error;
         }
       },
-      sendGroupMessage: async (conversationId, content, imgUrl) => {
+      sendGroupMessage: async (conversationId, content, imgUrl, imageUploadToken) => {
         try {
           const message = await chatService.sendGroupMessage(
             conversationId,
             content,
-            imgUrl
+            imgUrl,
+            imageUploadToken
           );
 
           if (message) {
@@ -285,6 +288,7 @@ export const useChatStore = create<ChatState>()(
           }));
         } catch (error) {
           console.error("Lỗi xảy ra gửi group message", error);
+          throw error;
         }
       },
       addMessage: async (message) => {

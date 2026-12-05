@@ -22,6 +22,7 @@ const imageUploadSchema = new mongoose.Schema({
       "consumed",
       "cleanup_pending",
       "cleanup_processing",
+      "reconcile_processing",
     ],
     default: "pending",
     required: true,
@@ -30,6 +31,7 @@ const imageUploadSchema = new mongoose.Schema({
   cleanupAttempts: { type: Number, default: 0, min: 0 },
   cleanupNextAttemptAt: { type: Date, default: null },
   cleanupLeaseUntil: { type: Date, default: null },
+  processingLeaseUntil: { type: Date, default: null },
   cleanupLastError: { type: String, default: null },
 }, { timestamps: true });
 

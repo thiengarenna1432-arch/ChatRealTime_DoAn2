@@ -91,17 +91,9 @@ export const sendDirectMessage = async (req, res) => {
       conversationId,
       recipientId,
       senderId,
+      imageUploadId: image.claims?._id,
       ...payload,
     }, image.claims);
-
-    if (image.claims) {
-      try {
-        await imageService.markImageUploadConsumed(image.claims);
-      } catch (error) {
-        // Persistence already committed. Keep the record in processing on update failure so cleanup never risks deleting a sent image.
-        console.error("Không thể đánh dấu ảnh đã được sử dụng", error);
-      }
-    }
 
     // Socket.IO must only notify clients after MongoDB has committed.
     emitNewMessage(io, conversation, message);
@@ -133,17 +125,9 @@ export const sendGroupMessage = async (req, res) => {
       conversationType: "group",
       conversationId: targetConversationId,
       senderId,
+      imageUploadId: image.claims?._id,
       ...payload,
     }, image.claims);
-
-    if (image.claims) {
-      try {
-        await imageService.markImageUploadConsumed(image.claims);
-      } catch (error) {
-        // Persistence already committed. Keep the record in processing on update failure so cleanup never risks deleting a sent image.
-        console.error("Không thể đánh dấu ảnh đã được sử dụng", error);
-      }
-    }
 
     // Socket.IO must only notify clients after MongoDB has committed.
     emitNewMessage(io, conversation, message);
