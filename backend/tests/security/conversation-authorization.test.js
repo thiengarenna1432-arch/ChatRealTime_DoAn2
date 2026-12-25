@@ -81,6 +81,41 @@ if (missingConfig.length > 0) {
     assert.equal(body.message, "Bạn không ở trong group này.");
   });
 
+  test("legitimate member can send a group message", async () => {
+    const content = `[SECURITY REGRESSION] legitimate group send ${Date.now()}`;
+    const response = await fetch(`${baseUrl}/api/messages/group`, {
+      method: "POST",
+      headers: {
+        ...authHeaders(memberToken),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ conversationId, content }),
+    });
+    const body = await readJson(response);
+
+    assert.equal(response.status, 201);
+    assert.equal(body.message?.content, content);
+    assert.equal(String(body.message?.conversationId), conversationId);
+  });
+
+  test("group message to a nonexistent conversation is rejected", async () => {
+    const response = await fetch(`${baseUrl}/api/messages/group`, {
+      method: "POST",
+      headers: {
+        ...authHeaders(memberToken),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        conversationId: "000000000000000000000000",
+        content: "[SECURITY REGRESSION] missing group must be rejected",
+      }),
+    });
+    const body = await readJson(response);
+
+    assert.equal(response.status, 404);
+    assert.equal(body.message, "Không tìm thấy cuộc trò chuyện");
+  });
+
   test("legitimate member can read conversation history", async () => {
     const response = await fetch(
       `${baseUrl}/api/conversations/${conversationId}/messages?limit=50`,

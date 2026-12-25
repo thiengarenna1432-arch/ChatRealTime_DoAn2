@@ -60,17 +60,18 @@ test("direct message persistence failure deletes only the verified uploaded imag
 
 test("group message persistence failure deletes the verified image", async (t) => {
   const cleanup = setupImageProof(t);
-  t.mock.method(messagePersistence, "persist", async () => {
+  const persist = t.mock.method(messagePersistence, "persist", async (input) => {
+    assert.equal(input.conversationType, "group");
+    assert.equal(input.conversationId, conversationId);
     throw new Error("database unavailable");
   });
   t.mock.method(io, "to", () => ({ emit() { assert.fail("must not emit on failed persistence"); } }));
 
-  const req = request();
-  req.conversation = { _id: conversationId };
   const res = response();
-  await sendGroupMessage(req, res);
+  await sendGroupMessage(request(), res);
 
   assert.equal(res.statusCode, 500);
+  assert.equal(persist.mock.callCount(), 1);
   assert.equal(cleanup.mock.callCount(), 1);
 });
 

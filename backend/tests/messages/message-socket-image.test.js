@@ -5,7 +5,11 @@ import test from "node:test";
 import { Server } from "socket.io";
 import { io as createClient } from "socket.io-client";
 
-import { emitNewMessage } from "../../src/utils/messageHelper.js";
+import {
+  emitNewMessage,
+  MessagePersistenceError,
+  messagePersistence,
+} from "../../src/utils/messageHelper.js";
 import { sendDirectMessage, sendGroupMessage } from "../../src/controllers/messageController.js";
 import { io } from "../../src/socket/index.js";
 
@@ -83,6 +87,10 @@ const createResponse = () => {
 };
 
 test("Direct controller does not emit new-message when persistence fails", async (t) => {
+  t.mock.method(messagePersistence, "persist", async () => {
+    throw new Error("database unavailable");
+  });
+
   let emitCalls = 0;
   t.mock.method(io, "to", () => ({
     emit: () => {
@@ -99,11 +107,19 @@ test("Direct controller does not emit new-message when persistence fails", async
     response
   );
 
-  assert.notEqual(response.statusCode, 201);
+  assert.equal(response.statusCode, 500);
+  assert.equal(response.body.message, "Lỗi hệ thống");
   assert.equal(emitCalls, 0);
 });
 
 test("Group controller does not emit new-message when persistence fails", async (t) => {
+  t.mock.method(messagePersistence, "persist", async () => {
+    throw new MessagePersistenceError(
+      404,
+      "Không tìm thấy cuộc trò chuyện"
+    );
+  });
+
   let emitCalls = 0;
   t.mock.method(io, "to", () => ({
     emit: () => {
@@ -120,7 +136,8 @@ test("Group controller does not emit new-message when persistence fails", async 
     response
   );
 
-  assert.notEqual(response.statusCode, 201);
+  assert.equal(response.statusCode, 404);
+  assert.equal(response.body.message, "Không tìm thấy cuộc trò chuyện");
   assert.equal(emitCalls, 0);
 });
 

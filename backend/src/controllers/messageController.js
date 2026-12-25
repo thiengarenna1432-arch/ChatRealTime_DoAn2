@@ -114,16 +114,15 @@ export const sendGroupMessage = async (req, res) => {
   try {
     const { conversationId, content, imgUrl } = req.body;
     const senderId = req.user._id;
-    const targetConversationId = req.conversation?._id ?? conversationId;
     const payload = validateMessagePayload(content, imgUrl);
     if (payload.error) return res.status(400).json({ message: payload.error });
 
-    const image = await getImageClaims(req, payload, targetConversationId);
+    const image = await getImageClaims(req, payload, conversationId);
     if (image.error) return res.status(400).json({ message: image.error });
 
     const { message, conversation } = await persistWithImageCleanup({
       conversationType: "group",
-      conversationId: targetConversationId,
+      conversationId,
       senderId,
       imageUploadId: image.claims?._id,
       ...payload,
